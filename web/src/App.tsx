@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Calendar, Dna, Download, Home, LogIn, RotateCcw, Users, Utensils, X } from 'lucide-react';
-import { clearStoredTokens, getStoredTokens, setStoredTokens } from './api/client';
-import { api } from './api/endpoints';
+import { Calendar, Dna, Download, Home, LogOut, Users, Utensils } from 'lucide-react';
+import { clearStoredTokens, getStoredTokens } from './api/client';
 import { hydrateFromBackend } from './api/liveSync';
 import { DashboardPage } from './pages/DashboardPage';
 import { DietProgressPage } from './pages/DietProgressPage';
 import { GroupsPage } from './pages/GroupsPage';
 import { LearnPage } from './pages/LearnPage';
+import { LoginPage } from './pages/LoginPage';
 import { SchedulePage } from './pages/SchedulePage';
 import { useAppStore } from './store/useAppStore';
 import { NavTab } from './types';
@@ -16,15 +16,13 @@ const NAV_ITEMS: Array<{ id: NavTab; label: string; icon: typeof Home }> = [
   { id: 'schedule', label: 'Schedule', icon: Calendar },
   { id: 'learn', label: 'Learn', icon: Dna },
   { id: 'diet', label: 'Diet & Progress', icon: Utensils },
-  { id: 'groups', label: 'Groups', icon: Users },
+  { id: 'groups', label: 'Groups & Live', icon: Users },
 ];
 
 export default function App() {
-  const { activeTab, setTab, user, apiMode, setApiMode, setUserAuth, toast, clearToast, showToast, resetDemo } = useAppStore();
-  const [authOpen, setAuthOpen] = useState(false);
-  const [email, setEmail] = useState('demo@myotrack.app');
-  const [password, setPassword] = useState('MyoTrack123!');
-  const [authErr, setAuthErr] = useState('');
+  const { activeTab, setTab, user, toast, clearToast, showToast, setApiMode } = useAppStore();
+  const [authenticated, setAuthenticated] = useState<boolean>(() => Boolean(getStoredTokens().accessToken));
+  const [hydrating, setHydrating] = useState<boolean>(false);
 
   useEffect(() => {
     if (!toast) return;
@@ -32,49 +30,54 @@ export default function App() {
     return () => clearTimeout(t);
   }, [toast, clearToast]);
 
+  useEffect(() => {
+    const { accessToken } = getStoredTokens();
+    if (!accessToken) {
+      setAuthenticated(false);
+      return;
+    }
+    setHydrating(true);
+    setApiMode('live');
+    hydrateFromBackend()
+      .then(() => setAuthenticated(true))
+      .catch(() => {
+        clearStoredTokens();
+        setAuthenticated(false);
+      })
+      .finally(() => setHydrating(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleSignOut = () => {
+    clearStoredTokens();
+    setAuthenticated(false);
+    showToast('Signed out');
+  };
+
   const handleExport = () => {
     const state = useAppStore.getState();
     const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `myotrack-web-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `myotrack-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
     showToast('Exported JSON backup');
   };
 
-  useEffect(() => {
-    const { accessToken } = getStoredTokens();
-    if (accessToken && apiMode === 'live') {
-      void hydrateFromBackend().catch(() => {
-        setApiMode('demo');
-      });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  if (hydrating) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[#0B0D10] text-slate-50">
+        <img src="/myotrack-logo.svg" alt="MyoTrack" className="h-14 w-14 animate-pulse rounded-2xl" />
+        <p className="text-sm font-semibold text-slate-400">Loading your live MyoTrack workspace…</p>
+      </div>
+    );
+  }
 
-  const handleLogin = async () => {
-    setAuthErr('');
-    try {
-      const data = await api.login(email, password);
-      setStoredTokens(data.accessToken, data.refreshToken);
-      setUserAuth(data.user.name, data.user.email);
-      setApiMode('live');
-      await hydrateFromBackend();
-      setAuthOpen(false);
-      showToast(`Connected to Live API & hydrated as ${data.user.name}`);
-    } catch {
-      setAuthErr('Backend not reachable at http://localhost:4000/api/v1 — start Docker + backend first.');
-    }
-  };
-
-  const handleDisconnect = () => {
-    clearStoredTokens();
-    setApiMode('demo');
-    setAuthOpen(false);
-    showToast('Switched to offline Demo Mode');
-  };
+  if (!authenticated) {
+    return <LoginPage onAuthenticated={() => setAuthenticated(true)} />;
+  }
 
   return (
     <div className="flex min-h-screen bg-[#0B0D10] text-slate-50">
@@ -86,7 +89,9 @@ export default function App() {
             <div className="text-lg font-extrabold tracking-tight">
               Myo<span className="text-[#C6FF00]">Track</span>
             </div>
-            <div className="text-[11px] font-medium text-slate-400">Web App · v1.0</div>
+            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-400">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> Live Connected
+            </div>
           </div>
         </div>
 
@@ -112,21 +117,12 @@ export default function App() {
         </nav>
 
         <div className="space-y-2.5 border-t border-[#222933] pt-4">
-          <button
-            type="button"
-            onClick={() => setAuthOpen(true)}
-            className="flex w-full items-center justify-between rounded-xl border border-[#222933] bg-[#14181F] px-3 py-2 text-xs font-semibold text-slate-300 hover:border-[#38BDF8]"
-          >
-            <span className="flex items-center gap-2"><LogIn className="h-3.5 w-3.5 text-[#38BDF8]" /> {apiMode === 'live' ? 'Live API' : 'Demo Mode'}</span>
-            <span className={`h-2 w-2 rounded-full ${apiMode === 'live' ? 'bg-emerald-400' : 'bg-[#F59E0B]'}`} />
-          </button>
-
           <div className="grid grid-cols-2 gap-2">
             <button type="button" onClick={handleExport} className="flex items-center justify-center gap-1 rounded-lg border border-[#222933] bg-[#14181F] py-2 text-[11px] font-semibold text-slate-300 hover:border-[#C6FF00]">
               <Download className="h-3.5 w-3.5" /> Export
             </button>
-            <button type="button" onClick={resetDemo} className="flex items-center justify-center gap-1 rounded-lg border border-[#222933] bg-[#14181F] py-2 text-[11px] font-semibold text-slate-300 hover:border-rose-400">
-              <RotateCcw className="h-3.5 w-3.5" /> Reset
+            <button type="button" onClick={handleSignOut} className="flex items-center justify-center gap-1 rounded-lg border border-[#222933] bg-[#14181F] py-2 text-[11px] font-semibold text-slate-300 hover:border-rose-400 hover:text-rose-400">
+              <LogOut className="h-3.5 w-3.5" /> Sign Out
             </button>
           </div>
 
@@ -151,8 +147,8 @@ export default function App() {
               <img src="/myotrack-logo.svg" alt="MyoTrack" className="h-8 w-8 rounded-lg" />
               <span className="text-base font-extrabold">Myo<span className="text-[#C6FF00]">Track</span></span>
             </div>
-            <button type="button" onClick={() => setAuthOpen(true)} className="rounded-full border border-[#222933] bg-[#14181F] px-3 py-1 text-xs font-bold text-slate-300">
-              {apiMode === 'live' ? 'Live API' : 'Demo Mode'}
+            <button type="button" onClick={handleSignOut} className="inline-flex items-center gap-1 rounded-full border border-[#222933] bg-[#14181F] px-3 py-1 text-xs font-bold text-slate-300">
+              <LogOut className="h-3 w-3" /> Sign Out
             </button>
           </div>
 
@@ -182,30 +178,6 @@ export default function App() {
         <div className="fixed right-5 top-5 z-50 flex items-center gap-2.5 rounded-2xl border border-[#C6FF00]/40 bg-[#14181F]/95 px-4 py-3 text-sm font-semibold text-slate-100 shadow-2xl backdrop-blur">
           <span className="h-2 w-2 rounded-full bg-[#C6FF00]" />
           {toast}
-        </div>
-      )}
-
-      {/* Connect Backend Auth Modal */}
-      {authOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-sm space-y-4 rounded-3xl border border-[#2E3745] bg-[#13171E] p-6">
-            <div className="flex items-center justify-between">
-              <h3 className="text-lg font-extrabold">Connect Backend API</h3>
-              <button type="button" onClick={() => setAuthOpen(false)}><X className="h-4 w-4 text-slate-400" /></button>
-            </div>
-            <p className="text-xs text-slate-400">
-              Sign in against <code className="text-[#38BDF8]">/api/v1/auth/login</code> or stay in offline-ready local Demo Mode.
-            </p>
-            <input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email" className="w-full rounded-xl border border-[#2E3745] bg-[#0B0D10] px-3.5 py-2.5 text-sm" />
-            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password" className="w-full rounded-xl border border-[#2E3745] bg-[#0B0D10] px-3.5 py-2.5 text-sm" />
-            {authErr && <p className="text-xs font-semibold text-[#F59E0B]">{authErr}</p>}
-            <button type="button" onClick={handleLogin} className="w-full rounded-xl bg-[#C6FF00] py-2.5 text-sm font-extrabold text-[#0B0D10]">Sign In to Live API</button>
-            {apiMode === 'live' && (
-              <button type="button" onClick={handleDisconnect} className="w-full rounded-xl border border-[#222933] py-2 text-xs font-bold text-slate-400 hover:text-rose-400">
-                Disconnect (Demo Mode)
-              </button>
-            )}
-          </div>
         </div>
       )}
     </div>

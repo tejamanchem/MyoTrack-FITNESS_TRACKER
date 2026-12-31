@@ -2,6 +2,7 @@ import { ChangeEvent, useEffect, useMemo, useState } from 'react';
 import { Camera, Globe, Lock, Plus, Search, Sparkles, Trash2, TrendingDown, X } from 'lucide-react';
 import { api } from '../api/endpoints';
 import { BeforeAfterSlider, WeightTrendChart } from '../components/Visuals';
+import { getFoodEmoji } from '../data/foodEmoji';
 import { EXPANDED_FOODS, getFoodSmartSuggestions } from '../data/richLibrary';
 import { useAppStore } from '../store/useAppStore';
 import { FoodRecord, FoodState, Goal, MealSlot, PoseTag } from '../types';
@@ -252,14 +253,17 @@ export function DietProgressPage() {
                       onClick={() => { setPicked(f); setFoodState('cooked'); setGrams(100); }}
                       className="flex w-full items-center justify-between border-b border-[#222933] px-4 py-3 text-left last:border-none hover:bg-[#1A2029]"
                     >
-                      <div className="min-w-0 pr-2">
-                        <div className="truncate text-sm font-bold text-slate-50">{f.name}</div>
-                        <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-slate-400">
-                          <span>{f.cat}</span>
-                          <span className="tabular text-[#C6FF00]">P {f.cooked.p}g</span>
-                          <span className="tabular text-[#38BDF8]">C {f.cooked.c}g</span>
-                          <span className="tabular text-rose-400">F {f.cooked.f}g</span>
-                          <span className="tabular text-emerald-400">Fib {f.cooked.fib}g</span>
+                      <div className="flex min-w-0 items-center gap-3 pr-2">
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#222933] bg-[#14181F] text-xl">{getFoodEmoji(f.name, f.cat)}</span>
+                        <div className="min-w-0">
+                          <div className="truncate text-sm font-bold text-slate-50">{f.name}</div>
+                          <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-slate-400">
+                            <span>{f.cat}</span>
+                            <span className="tabular text-[#C6FF00]">P {f.cooked.p}g</span>
+                            <span className="tabular text-[#38BDF8]">C {f.cooked.c}g</span>
+                            <span className="tabular text-rose-400">F {f.cooked.f}g</span>
+                            <span className="tabular text-emerald-400">Fib {f.cooked.fib}g</span>
+                          </div>
                         </div>
                       </div>
                       <span className="tabular shrink-0 text-xs font-bold text-[#F59E0B]">{f.cooked.kcal} kcal</span>
@@ -289,8 +293,8 @@ export function DietProgressPage() {
                     {['Rice (White)', 'Paneer', 'Chicken Breast', 'Idli', 'Dosa (Plain)', 'Eggs (Whole)', 'Dal (Lentils / Toor)'].map((n) => {
                       const f = allFoods.find((x) => x.name === n);
                       return f ? (
-                        <button key={n} type="button" onClick={() => { setPicked(f); setFoodState('cooked'); setGrams(100); }} className="rounded-full border border-[#222933] bg-[#0B0D10] px-3 py-1 text-xs font-semibold text-slate-300 hover:border-[#C6FF00]">
-                          {n.split(' (')[0]}
+                        <button key={n} type="button" onClick={() => { setPicked(f); setFoodState('cooked'); setGrams(100); }} className="inline-flex items-center gap-1 rounded-full border border-[#222933] bg-[#0B0D10] px-3 py-1 text-xs font-semibold text-slate-300 hover:border-[#C6FF00]">
+                          <span>{getFoodEmoji(f.name, f.cat)}</span> {n.split(' (')[0]}
                         </button>
                       ) : null;
                     })}
@@ -352,9 +356,12 @@ export function DietProgressPage() {
                     <div className="mt-2 divide-y divide-[#222933]">
                       {items.map((it) => (
                         <div key={it.id} className="flex items-center justify-between py-2">
-                          <div>
-                            <div className="text-xs font-semibold text-slate-100">{it.name} <span className="text-slate-500">· {it.grams}g {it.state}</span></div>
-                            <div className="tabular text-[11px] text-slate-500">P {Math.round(it.p)}g · C {Math.round(it.c)}g · F {Math.round(it.f)}g</div>
+                          <div className="flex items-center gap-2.5">
+                            <span className="text-lg">{getFoodEmoji(it.name)}</span>
+                            <div>
+                              <div className="text-xs font-semibold text-slate-100">{it.name} <span className="text-slate-500">· {it.grams}g {it.state}</span></div>
+                              <div className="tabular text-[11px] text-slate-500">P {Math.round(it.p)}g · C {Math.round(it.c)}g · F {Math.round(it.f)}g</div>
+                            </div>
                           </div>
                           <div className="flex items-center gap-2">
                             <span className="tabular text-xs font-bold text-[#F59E0B]">{it.kcal}</span>
@@ -456,9 +463,12 @@ export function DietProgressPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
           <div className="w-full max-w-md rounded-3xl border border-[#2E3745] bg-[#13171E] p-6">
             <div className="mb-4 flex items-center justify-between">
-              <div>
-                <h3 className="text-xl font-extrabold">{picked.name}</h3>
-                <p className="text-xs text-slate-400">{picked.cat} · {grams}g {foodState}</p>
+              <div className="flex items-center gap-3">
+                <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[#222933] bg-[#0B0D10] text-2xl">{getFoodEmoji(picked.name, picked.cat)}</span>
+                <div>
+                  <h3 className="text-xl font-extrabold">{picked.name}</h3>
+                  <p className="text-xs text-slate-400">{picked.cat} · {grams}g {foodState}</p>
+                </div>
               </div>
               <button type="button" onClick={() => setPicked(null)} className="rounded-lg border border-[#222933] p-1.5 text-slate-400"><X className="h-4 w-4" /></button>
             </div>
