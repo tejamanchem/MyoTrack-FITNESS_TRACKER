@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 120" fill="none" role="img" aria-label="MyoTrack Wordmark">
+  <defs>
+    <radialGradient id="wmAura" cx="50%" cy="22%" r="72%">
+      <stop offset="0%" stop-color="#C6FF00" stop-opacity="0.24"/>
+      <stop offset="70%" stop-color="#0B0D10" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="wmStroke" x1="22" y1="88" x2="98" y2="28" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#C6FF00"/>
+      <stop offset="64%" stop-color="#A3F74E"/>
+      <stop offset="100%" stop-color="#38BDF8"/>
+    </linearGradient>
+    <linearGradient id="wmRim" x1="0" y1="0" x2="120" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#3B4656"/>
+      <stop offset="50%" stop-color="#1E2530"/>
+      <stop offset="100%" stop-color="#C6FF00" stop-opacity="0.38"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Full dark banner background -->
+  <rect width="460" height="120" rx="22" fill="#0B0D10"/>
+  <rect x="0.75" y="0.75" width="458.5" height="118.5" rx="21.25" stroke="#222933" stroke-width="1.5"/>
+
+  <!-- Icon badge -->
+  <g transform="translate(18, 12) scale(0.8)">
+    <rect x="4" y="4" width="112" height="112" rx="30" fill="#10141B"/>
+    <rect x="4" y="4" width="112" height="112" rx="30" fill="url(#wmAura)"/>
+    <rect x="4.75" y="4.75" width="110.5" height="110.5" rx="29.25" stroke="url(#wmRim)" stroke-width="1.5"/>
+    <path d="M26 78 A40 40 0 1 1 94 78" stroke="#222933" stroke-width="2" stroke-linecap="round" stroke-dasharray="3 6"/>
+    <path d="M26 84 V40 C26 35.5 31.2 33 34.7 35.9 L54.5 52.6 C57.7 55.3 62.3 55.3 65.5 52.6 L85.3 35.9 C88.8 33 94 35.5 94 40 V84"
+          stroke="url(#wmStroke)" stroke-width="12.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M36 69 H47 L53.5 56 L60 74 L66.5 60 L72 69 H84"
+          stroke="#0B0D10" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M36 69 H47 L53.5 56 L60 74 L66.5 60 L72 69 H84"
+          stroke="#F8FAFC" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="60" cy="31" r="5" fill="#C6FF00"/>
+  </g>
+
+  <!-- Typography -->
+  <text x="134" y="66" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="44" font-weight="800" letter-spacing="-1.6" fill="#F8FAFC">Myo<tspan fill="#C6FF00">Track</tspan></text>
+  <text x="136" y="90" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" font-weight="600" letter-spacing="2.6" fill="#94A3B8">MUSCLE · CARDIO · MACROS · GROUPS</text>
+</svg>

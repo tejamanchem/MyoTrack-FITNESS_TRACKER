@@ -1,0 +1,18 @@
+{
+  "name": "MyoTrack — Personal Fitness & Gym Tracker",
+  "short_name": "MyoTrack",
+  "description": "High-fidelity dark-mode fitness tracker for workouts, anatomy education, raw/cooked food macros, weight & photo progress, and friend challenge rooms.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0B0D10",
+  "theme_color": "#0B0D10",
+  "icons": [
+    {
+      "src": "assets/myotrack-logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
