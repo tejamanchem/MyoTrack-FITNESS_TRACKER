@@ -1,0 +1,79 @@
+{
+  "info": {
+    "name": "MyoTrack API v1",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:4000/api/v1" },
+    { "key": "accessToken", "value": "" },
+    { "key": "roomId", "value": "" },
+    { "key": "challengeId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Auth - Login (Demo)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/auth/login",
+        "body": { "mode": "raw", "raw": "{\n  \"email\": \"demo@myotrack.app\",\n  \"password\": \"MyoTrack123!\"\n}" }
+      }
+    },
+    {
+      "name": "Telemetry - Sync Today",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/telemetry/sync",
+        "body": { "mode": "raw", "raw": "{\n  \"date\": \"2026-12-31\",\n  \"source\": \"health_connect\",\n  \"steps\": 8420,\n  \"walkKm\": 5.2,\n  \"runKm\": 3.1,\n  \"activeCalories\": 640\n}" }
+      }
+    },
+    {
+      "name": "Telemetry - Weekly Summary",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+        "url": "{{baseUrl}}/telemetry/summary?range=week"
+      }
+    },
+    {
+      "name": "Schedule - Generate PPL Auto Plan",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/schedule/auto-plan",
+        "body": { "mode": "raw", "raw": "{\n  \"splitType\": \"ppl\"\n}" }
+      }
+    },
+    {
+      "name": "Learn - Muscles & Sub-Muscles",
+      "request": { "method": "GET", "url": "{{baseUrl}}/learn/muscles" }
+    },
+    {
+      "name": "Nutrition - Search Rice (Cooked, 150g)",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+        "url": "{{baseUrl}}/nutrition/foods?q=rice&state=cooked&grams=150"
+      }
+    },
+    {
+      "name": "Progress - Log Weight",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/progress/weight",
+        "body": { "mode": "raw", "raw": "{\n  \"date\": \"2026-12-31\",\n  \"weight\": 74.2,\n  \"unit\": \"kg\"\n}" }
+      }
+    },
+    {
+      "name": "Groups - Submit Challenge Attempt",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/groups/challenges/{{challengeId}}/submit",
+        "body": { "mode": "raw", "raw": "{\n  \"value\": 46,\n  \"proofMediaKey\": null\n}" }
+      }
+    }
+  ]
+}

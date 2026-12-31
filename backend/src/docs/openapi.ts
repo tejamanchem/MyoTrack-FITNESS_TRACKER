@@ -1,0 +1,51 @@
+export const openApiSpec = {
+  openapi: '3.1.0',
+  info: {
+    title: 'MyoTrack Fitness Tracker API',
+    version: '1.0.0',
+    description:
+      'Production-ready REST API powering MyoTrack mobile app: Auth, Telemetry, Schedule & Auto Plans, Anatomy & Exercise Library, Raw/Cooked Nutrition, Progress Photos (S3 presigned), and Real-Time Challenge Rooms (Kafka + Redis Sorted Sets).',
+  },
+  servers: [{ url: '/api/v1', description: 'API v1 Base' }],
+  components: {
+    securitySchemes: {
+      bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
+    },
+  },
+  security: [{ bearerAuth: [] }],
+  paths: {
+    '/health': { get: { summary: 'Service health check', security: [], responses: { 200: { description: 'OK' } } } },
+    '/auth/register': { post: { summary: 'Register user', security: [], responses: { 201: { description: 'Created' } } } },
+    '/auth/login': { post: { summary: 'Login and receive access + refresh JWT', security: [], responses: { 200: { description: 'OK' } } } },
+    '/auth/refresh': { post: { summary: 'Rotate refresh token', security: [], responses: { 200: { description: 'OK' } } } },
+    '/users/me': {
+      get: { summary: 'Get authenticated profile', responses: { 200: { description: 'OK' } } },
+      patch: { summary: 'Update profile / complete onboarding', responses: { 200: { description: 'OK' } } },
+    },
+    '/telemetry/summary': { get: { summary: 'Today KPI rings + Mon-Sun weekly chart (?range=week)', responses: { 200: { description: 'OK' } } } },
+    '/telemetry/sync': { post: { summary: 'Idempotent upsert of daily walk/run/steps/calories', responses: { 200: { description: 'Synced' } } } },
+    '/schedule/week': { get: { summary: 'Get active Mon-Sun workout plan + recent sessions', responses: { 200: { description: 'OK' } } } },
+    '/schedule/day/{dayOfWeek}': { put: { summary: 'Replace/reorder exercises for day 0..6', responses: { 200: { description: 'OK' } } } },
+    '/schedule/auto-plan': { post: { summary: 'Generate Mon-Sun split (beginner_full_body | ppl | upper_lower | advanced_split)', responses: { 201: { description: 'Created' } } } },
+    '/schedule/sessions': { post: { summary: 'Start live workout session', responses: { 201: { description: 'Created' } } } },
+    '/schedule/sessions/{id}/complete': { post: { summary: 'Finish workout and emit workout.completed Kafka event', responses: { 200: { description: 'OK' } } } },
+    '/learn/muscles': { get: { summary: 'List muscle groups & sub-muscles (Redis cached)', security: [], responses: { 200: { description: 'OK' } } } },
+    '/learn/exercises': { get: { summary: 'List exercises (?muscleId=...&q=...) (Redis cached)', security: [], responses: { 200: { description: 'OK' } } } },
+    '/nutrition/foods': { get: { summary: 'Fuzzy food search (?q=...&state=cooked&grams=150)', responses: { 200: { description: 'OK' } } } },
+    '/nutrition/logs': { post: { summary: 'Log meal entry with server-scaled macros', responses: { 201: { description: 'Created' } } } },
+    '/nutrition/summary': { get: { summary: 'Daily calories/macros + meals + wellness estimate (?date=YYYY-MM-DD)', responses: { 200: { description: 'OK' } } } },
+    '/progress/weight': { post: { summary: 'Upsert daily weight (normalized to kg) + emit checkin.logged', responses: { 201: { description: 'Created' } } } },
+    '/progress/weight/trend': { get: { summary: 'Daily weight vs 7-day rolling average & delta', responses: { 200: { description: 'OK' } } } },
+    '/progress/photos/upload-url': { post: { summary: 'Issue pre-signed private S3/MinIO PUT URL', responses: { 201: { description: 'Created' } } } },
+    '/progress/photos/{id}/complete': { post: { summary: 'Queue async EXIF strip + thumbnail via Kafka', responses: { 200: { description: 'Queued' } } } },
+    '/progress/photos': { get: { summary: 'List private photos with short-lived GET URLs', responses: { 200: { description: 'OK' } } } },
+    '/groups/rooms': {
+      get: { summary: 'List joined challenge rooms', responses: { 200: { description: 'OK' } } },
+      post: { summary: 'Create room with invite code & starter challenges', responses: { 201: { description: 'Created' } } },
+    },
+    '/groups/rooms/join': { post: { summary: 'Join room via inviteCode', responses: { 200: { description: 'OK' } } } },
+    '/groups/rooms/{id}': { get: { summary: 'Get room challenges & activity feed', responses: { 200: { description: 'OK' } } } },
+    '/groups/challenges/{id}/submit': { post: { summary: 'Append immutable challenge submission + publish challenge.rep_submitted', responses: { 201: { description: 'Created' } } } },
+    '/groups/rooms/{id}/leaderboard': { get: { summary: 'Real-time Redis ZSET leaderboard (?window=week|all)', responses: { 200: { description: 'OK' } } } },
+  },
+};

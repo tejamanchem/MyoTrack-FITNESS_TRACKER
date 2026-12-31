@@ -1,0 +1,478 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ===== ENUMS =====
+enum Role {
+  USER
+  ADMIN
+}
+
+enum Goal {
+  cut
+  maintain
+  bulk
+}
+
+enum WeightUnit {
+  kg
+  lb
+}
+
+enum DistanceUnit {
+  km
+  mi
+}
+
+enum ActivityLevel {
+  sedentary
+  light
+  moderate
+  active
+  athlete
+}
+
+enum TelemetrySource {
+  health_connect
+  healthkit
+  manual
+}
+
+enum PlanMode {
+  manual
+  template
+}
+
+enum SplitType {
+  custom
+  beginner_full_body
+  ppl
+  upper_lower
+  advanced_split
+}
+
+enum FoodState {
+  raw
+  cooked
+}
+
+enum MealType {
+  breakfast
+  lunch
+  dinner
+  snack
+}
+
+enum PoseTag {
+  front
+  side
+  back
+}
+
+enum PhotoStatus {
+  pending
+  processing
+  ready
+  failed
+}
+
+enum ChallengeExerciseKey {
+  pushups
+  pullups
+  squats
+  plank
+}
+
+enum ChallengeMetric {
+  reps
+  duration_sec
+}
+
+// ===== 1. AUTH & USER =====
+model User {
+  id              String        @id @default(uuid())
+  email           String        @unique
+  passwordHash    String        @map("password_hash")
+  name            String
+  role            Role          @default(USER)
+  avatarColor     String        @default("#C6FF00") @map("avatar_color")
+  heightCm        Float?        @map("height_cm")
+  currentWeightKg Float?        @map("current_weight_kg")
+  goal            Goal          @default(maintain)
+  weightUnit      WeightUnit    @default(kg) @map("weight_unit")
+  distanceUnit    DistanceUnit  @default(km) @map("distance_unit")
+  activityLevel   ActivityLevel @default(moderate) @map("activity_level")
+  streakDays      Int           @default(0) @map("streak_days")
+  calorieTarget   Int           @default(2200) @map("calorie_target")
+  proteinTargetG  Int           @default(165) @map("protein_target_g")
+  carbsTargetG    Int           @default(230) @map("carbs_target_g")
+  fatTargetG      Int           @default(68) @map("fat_target_g")
+  oauthProvider   String?       @map("oauth_provider")
+  oauthSubject    String?       @map("oauth_subject")
+  onboardedAt     DateTime?     @map("onboarded_at")
+  createdAt       DateTime      @default(now()) @map("created_at")
+  updatedAt       DateTime      @updatedAt @map("updated_at")
+
+  refreshTokens        RefreshToken[]
+  telemetry            DailyTelemetry[]
+  workoutPlans         WorkoutPlan[]
+  workoutSessions      WorkoutSession[]
+  mealLogs             MealLog[]
+  weightLogs           WeightLog[]
+  progressPhotos       ProgressPhoto[]
+  ownedRooms           Room[]                @relation("RoomOwner")
+  roomMemberships      RoomMember[]
+  challengeSubmissions ChallengeSubmission[]
+  activityEvents       ActivityEvent[]
+  activityReactions    ActivityReaction[]
+
+  @@index([email])
+  @@map("users")
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid())
+  userId    String    @map("user_id")
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at")
+  revokedAt DateTime? @map("revoked_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+// ===== 2. TELEMETRY =====
+model DailyTelemetry {
+  id             String          @id @default(uuid())
+  userId         String          @map("user_id")
+  date           DateTime        @db.Date
+  source         TelemetrySource
+  steps          Int             @default(0)
+  walkKm         Float           @default(0) @map("walk_km")
+  runKm          Float           @default(0) @map("run_km")
+  activeCalories Int             @default(0) @map("active_calories")
+  syncedAt       DateTime        @default(now()) @map("synced_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date, source])
+  @@index([userId, date])
+  @@map("daily_telemetry")
+}
+
+// ===== 3. EXERCISE LIBRARY (ANATOMY & MUSCLE FIBERS) =====
+model MuscleGroup {
+  id          String      @id @default(uuid())
+  slug        String      @unique
+  name        String      @unique
+  defaultSide String      @default("front") @map("default_side")
+  sortOrder   Int         @default(0) @map("sort_order")
+  subMuscles  SubMuscle[]
+  exercises   Exercise[]  @relation("PrimaryMuscle")
+
+  @@map("muscle_groups")
+}
+
+model SubMuscle {
+  id            String      @id @default(uuid())
+  muscleGroupId String      @map("muscle_group_id")
+  slug          String      @unique
+  name          String
+  roleSummary   String      @map("role_summary")
+  muscleGroup   MuscleGroup @relation(fields: [muscleGroupId], references: [id], onDelete: Cascade)
+  exercises     Exercise[]
+
+  @@index([muscleGroupId])
+  @@map("sub_muscles")
+}
+
+model Exercise {
+  id                 String   @id @default(uuid())
+  slug               String   @unique
+  name               String
+  primaryMuscleId    String   @map("primary_muscle_id")
+  subMuscleId        String?  @map("sub_muscle_id")
+  secondaryMuscleIds String[] @map("secondary_muscle_ids")
+  equipment          String   @default("Barbell")
+  difficulty         String   @default("Intermediate")
+  recommendedSets    String   @default("3 x 10-12") @map("recommended_sets")
+  defaultRestSec     Int      @default(75) @map("default_rest_sec")
+  animKey            String   @default("press") @map("anim_key")
+  demoMediaUrl       String?  @map("demo_media_url")
+  fiberExplanation   String   @map("fiber_explanation")
+  formCues           String[] @map("form_cues")
+  createdAt          DateTime @default(now()) @map("created_at")
+
+  primaryMuscle MuscleGroup    @relation("PrimaryMuscle", fields: [primaryMuscleId], references: [id])
+  subMuscle     SubMuscle?     @relation(fields: [subMuscleId], references: [id])
+  planExercises PlanExercise[]
+  sessionLogs   SessionSetLog[]
+
+  @@index([primaryMuscleId])
+  @@map("exercises")
+}
+
+// ===== 4. SCHEDULE & WORKOUT SESSIONS =====
+model WorkoutPlan {
+  id        String    @id @default(uuid())
+  userId    String    @map("user_id")
+  name      String
+  mode      PlanMode  @default(manual)
+  splitType SplitType @default(custom) @map("split_type")
+  isActive  Boolean   @default(true) @map("is_active")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+
+  user User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  days PlanDay[]
+
+  @@index([userId, isActive])
+  @@map("workout_plans")
+}
+
+model PlanDay {
+  id         String  @id @default(uuid())
+  planId     String  @map("plan_id")
+  dayOfWeek  Int     @map("day_of_week") // 0 = Mon ... 6 = Sun
+  focusLabel String  @map("focus_label")
+  isRest     Boolean @default(false) @map("is_rest")
+
+  plan      WorkoutPlan    @relation(fields: [planId], references: [id], onDelete: Cascade)
+  exercises PlanExercise[]
+
+  @@unique([planId, dayOfWeek])
+  @@map("plan_days")
+}
+
+model PlanExercise {
+  id         String @id @default(uuid())
+  planDayId  String @map("plan_day_id")
+  exerciseId String @map("exercise_id")
+  orderIndex Int    @map("order_index")
+  sets       Int    @default(3)
+  reps       String @default("10-12")
+  restSec    Int    @default(75) @map("rest_sec")
+
+  planDay  PlanDay  @relation(fields: [planDayId], references: [id], onDelete: Cascade)
+  exercise Exercise @relation(fields: [exerciseId], references: [id])
+
+  @@index([planDayId, orderIndex])
+  @@map("plan_exercises")
+}
+
+model WorkoutSession {
+  id            String    @id @default(uuid())
+  userId        String    @map("user_id")
+  title         String
+  startedAt     DateTime  @default(now()) @map("started_at")
+  completedAt   DateTime? @map("completed_at")
+  durationSec   Int?      @map("duration_sec")
+  caloriesBurn  Int       @default(0) @map("calories_burn")
+  totalVolumeKg Float     @default(0) @map("total_volume_kg")
+  clientTxnId   String?   @unique @map("client_txn_id") // Offline queue idempotency
+
+  user User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sets SessionSetLog[]
+
+  @@index([userId, startedAt])
+  @@map("workout_sessions")
+}
+
+model SessionSetLog {
+  id          String   @id @default(uuid())
+  sessionId   String   @map("session_id")
+  exerciseId  String   @map("exercise_id")
+  setNumber   Int      @map("set_number")
+  reps        Int
+  weightKg    Float    @default(0) @map("weight_kg")
+  completedAt DateTime @default(now()) @map("completed_at")
+
+  session  WorkoutSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  exercise Exercise       @relation(fields: [exerciseId], references: [id])
+
+  @@index([sessionId])
+  @@map("session_set_logs")
+}
+
+// ===== 5. NUTRITION =====
+model Food {
+  id         String    @id @default(uuid())
+  slug       String
+  name       String
+  category   String    @default("Staple")
+  basisGrams Float     @default(100) @map("basis_grams")
+  state      FoodState
+  calories   Float
+  proteinG   Float     @map("protein_g")
+  carbsG     Float     @map("carbs_g")
+  fatG       Float     @map("fat_g")
+  fiberG     Float     @default(0) @map("fiber_g")
+  isCustom   Boolean   @default(false) @map("is_custom")
+  ownerId    String?   @map("owner_id")
+
+  mealLogs MealLog[]
+
+  @@unique([slug, state])
+  @@index([name, state])
+  @@map("foods")
+}
+
+model MealLog {
+  id        String    @id @default(uuid())
+  userId    String    @map("user_id")
+  foodId    String    @map("food_id")
+  date      DateTime  @db.Date
+  mealType  MealType  @map("meal_type")
+  state     FoodState
+  grams     Float
+  calories  Float
+  proteinG  Float     @map("protein_g")
+  carbsG    Float     @map("carbs_g")
+  fatG      Float     @map("fat_g")
+  fiberG    Float     @default(0) @map("fiber_g")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  food Food @relation(fields: [foodId], references: [id])
+
+  @@index([userId, date])
+  @@map("meal_logs")
+}
+
+// ===== 6. PROGRESS (WEIGHT & PRIVATE PHOTOS) =====
+model WeightLog {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  date      DateTime @db.Date
+  weightKg  Float    @map("weight_kg")
+  note      String?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+  @@index([userId, date])
+  @@map("weight_logs")
+}
+
+model ProgressPhoto {
+  id           String      @id @default(uuid())
+  userId       String      @map("user_id")
+  objectKey    String      @unique @map("object_key")
+  thumbKey     String?     @map("thumb_key")
+  contentType  String      @default("image/jpeg") @map("content_type")
+  poseTag      PoseTag     @map("pose_tag")
+  lightingNote String?     @map("lighting_note")
+  weightKg     Float?      @map("weight_kg")
+  status       PhotoStatus @default(pending)
+  exifStripped Boolean     @default(false) @map("exif_stripped")
+  takenAt      DateTime    @default(now()) @map("taken_at")
+  createdAt    DateTime    @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, takenAt])
+  @@map("progress_photos")
+}
+
+// ===== 7. SOCIAL CHALLENGES (ROOMS, SUBMISSIONS, FEED) =====
+model Room {
+  id         String   @id @default(uuid())
+  name       String
+  inviteCode String   @unique @map("invite_code")
+  ownerId    String   @map("owner_id")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  owner      User            @relation("RoomOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  members    RoomMember[]
+  challenges Challenge[]
+  feedEvents ActivityEvent[]
+
+  @@index([inviteCode])
+  @@map("rooms")
+}
+
+model RoomMember {
+  id       String   @id @default(uuid())
+  roomId   String   @map("room_id")
+  userId   String   @map("user_id")
+  joinedAt DateTime @default(now()) @map("joined_at")
+
+  room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([roomId, userId])
+  @@map("room_members")
+}
+
+model Challenge {
+  id            String               @id @default(uuid())
+  roomId        String               @map("room_id")
+  exerciseKey   ChallengeExerciseKey @map("exercise_key")
+  title         String
+  metric        ChallengeMetric
+  pointsPerUnit Int                  @default(5) @map("points_per_unit")
+  startsAt      DateTime             @default(now()) @map("starts_at")
+  endsAt        DateTime             @map("ends_at")
+
+  room        Room                  @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  submissions ChallengeSubmission[]
+
+  @@index([roomId, endsAt])
+  @@map("challenges")
+}
+
+// Immutable submission ledger — never mutate a score directly
+model ChallengeSubmission {
+  id            String   @id @default(uuid())
+  challengeId   String   @map("challenge_id")
+  userId        String   @map("user_id")
+  value         Int
+  pointsAwarded Int      @map("points_awarded")
+  proofMediaKey String?  @map("proof_media_key")
+  clientTxnId   String?  @unique @map("client_txn_id") // Offline queue idempotency
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  challenge Challenge @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([challengeId, userId, value])
+  @@map("challenge_submissions")
+}
+
+model ActivityEvent {
+  id        String   @id @default(uuid())
+  roomId    String   @map("room_id")
+  userId    String   @map("user_id")
+  eventType String   @map("event_type")
+  message   String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  room      Room               @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  user      User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reactions ActivityReaction[]
+
+  @@index([roomId, createdAt])
+  @@map("activity_events")
+}
+
+model ActivityReaction {
+  id      String @id @default(uuid())
+  eventId String @map("event_id")
+  userId  String @map("user_id")
+  emoji   String
+
+  event ActivityEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user  User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, userId, emoji])
+  @@map("activity_reactions")
+}
