@@ -372,7 +372,7 @@ scheduleRouter.post(
   '/sessions/:id/sets',
   validate({ body: logSetSchema }),
   asyncHandler(async (req, res) => {
-    const session = await prisma.workoutSession.findFirst({ where: { id: req.params.id, userId: req.user!.id } });
+    const session = await prisma.workoutSession.findFirst({ where: { id: String(req.params.id), userId: req.user!.id } });
     if (!session) throw new AppError(404, 'Workout session not found', 'SESSION_NOT_FOUND');
 
     const log = await prisma.sessionSetLog.create({
@@ -393,7 +393,7 @@ scheduleRouter.post(
   validate({ body: completeSessionSchema }),
   asyncHandler(async (req, res) => {
     const session = await prisma.workoutSession.findFirst({
-      where: { id: req.params.id, userId: req.user!.id },
+      where: { id: String(req.params.id), userId: req.user!.id },
       include: { sets: true },
     });
     if (!session) throw new AppError(404, 'Workout session not found', 'SESSION_NOT_FOUND');

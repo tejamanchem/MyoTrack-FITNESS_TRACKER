@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Calendar, Dna, Download, Home, LogIn, RotateCcw, Users, Utensils, X } from 'lucide-react';
-import { apiClient, setStoredTokens } from './api/client';
+import { clearStoredTokens, getStoredTokens, setStoredTokens } from './api/client';
+import { api } from './api/endpoints';
+import { hydrateFromBackend } from './api/liveSync';
 import { DashboardPage } from './pages/DashboardPage';
 import { DietProgressPage } from './pages/DietProgressPage';
 import { GroupsPage } from './pages/GroupsPage';
@@ -42,18 +44,36 @@ export default function App() {
     showToast('Exported JSON backup');
   };
 
+  useEffect(() => {
+    const { accessToken } = getStoredTokens();
+    if (accessToken && apiMode === 'live') {
+      void hydrateFromBackend().catch(() => {
+        setApiMode('demo');
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const handleLogin = async () => {
     setAuthErr('');
     try {
-      const { data } = await apiClient.post('/auth/login', { email, password });
+      const data = await api.login(email, password);
       setStoredTokens(data.accessToken, data.refreshToken);
       setUserAuth(data.user.name, data.user.email);
       setApiMode('live');
+      await hydrateFromBackend();
       setAuthOpen(false);
-      showToast(`Connected to API as ${data.user.name}`);
+      showToast(`Connected to Live API & hydrated as ${data.user.name}`);
     } catch {
-      setAuthErr('API not reachable — staying in local Demo mode.');
+      setAuthErr('Backend not reachable at http://localhost:4000/api/v1 — start Docker + backend first.');
     }
+  };
+
+  const handleDisconnect = () => {
+    clearStoredTokens();
+    setApiMode('demo');
+    setAuthOpen(false);
+    showToast('Switched to offline Demo Mode');
   };
 
   return (
@@ -180,6 +200,11 @@ export default function App() {
             <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password" className="w-full rounded-xl border border-[#2E3745] bg-[#0B0D10] px-3.5 py-2.5 text-sm" />
             {authErr && <p className="text-xs font-semibold text-[#F59E0B]">{authErr}</p>}
             <button type="button" onClick={handleLogin} className="w-full rounded-xl bg-[#C6FF00] py-2.5 text-sm font-extrabold text-[#0B0D10]">Sign In to Live API</button>
+            {apiMode === 'live' && (
+              <button type="button" onClick={handleDisconnect} className="w-full rounded-xl border border-[#222933] py-2 text-xs font-bold text-slate-400 hover:text-rose-400">
+                Disconnect (Demo Mode)
+              </button>
+            )}
           </div>
         </div>
       )}

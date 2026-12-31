@@ -149,7 +149,7 @@ nutritionRouter.post(
 nutritionRouter.delete(
   '/logs/:id',
   asyncHandler(async (req, res) => {
-    const existing = await prisma.mealLog.findFirst({ where: { id: req.params.id, userId: req.user!.id } });
+    const existing = await prisma.mealLog.findFirst({ where: { id: String(req.params.id), userId: req.user!.id } });
     if (!existing) throw new AppError(404, 'Meal log not found', 'LOG_NOT_FOUND');
     await prisma.mealLog.delete({ where: { id: existing.id } });
     res.json({ ok: true });

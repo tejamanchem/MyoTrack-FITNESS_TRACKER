@@ -200,8 +200,9 @@ groupsRouter.post(
 groupsRouter.get(
   '/rooms/:id',
   asyncHandler(async (req, res) => {
+    const roomId = String(req.params.id);
     const room = await prisma.room.findUnique({
-      where: { id: req.params.id },
+      where: { id: roomId },
       include: {
         members: { include: { user: { select: { id: true, name: true, avatarColor: true, streakDays: true } } } },
         challenges: { orderBy: { startsAt: 'asc' } },
@@ -280,8 +281,9 @@ groupsRouter.post(
       }
     }
 
+    const challengeId = String(req.params.id);
     const challenge = await prisma.challenge.findUnique({
-      where: { id: req.params.id },
+      where: { id: challengeId },
       include: { room: { include: { members: { where: { userId: req.user!.id } } } } },
     });
     if (!challenge) throw new AppError(404, 'Challenge not found', 'CHALLENGE_NOT_FOUND');
@@ -326,9 +328,10 @@ groupsRouter.get(
   '/rooms/:id/leaderboard',
   validate({ query: z.object({ window: z.enum(['week', 'all']).default('week') }) }),
   asyncHandler(async (req, res) => {
+    const roomId = String(req.params.id);
     const window = req.query.window as 'week' | 'all';
-    const leaderboard = await computeLeaderboard(req.params.id, window);
-    res.json({ roomId: req.params.id, window, ...leaderboard });
+    const leaderboard = await computeLeaderboard(roomId, window);
+    res.json({ roomId, window, ...leaderboard });
   }),
 );
 
@@ -338,7 +341,7 @@ groupsRouter.post(
   asyncHandler(async (req, res) => {
     const event = await prisma.activityEvent.create({
       data: {
-        roomId: req.params.id,
+        roomId: String(req.params.id),
         userId: req.user!.id,
         eventType: 'room.note',
         message: req.body.message,
@@ -353,10 +356,11 @@ groupsRouter.post(
   '/events/:eventId/react',
   validate({ body: z.object({ emoji: z.string().min(1).max(8) }) }),
   asyncHandler(async (req, res) => {
+    const eventId = String(req.params.eventId);
     const existing = await prisma.activityReaction.findUnique({
       where: {
         eventId_userId_emoji: {
-          eventId: req.params.eventId,
+          eventId,
           userId: req.user!.id,
           emoji: req.body.emoji,
         },
@@ -368,7 +372,7 @@ groupsRouter.post(
       return;
     }
     await prisma.activityReaction.create({
-      data: { eventId: req.params.eventId, userId: req.user!.id, emoji: req.body.emoji },
+      data: { eventId, userId: req.user!.id, emoji: req.body.emoji },
     });
     res.json({ reacted: true });
   }),

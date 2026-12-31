@@ -73,8 +73,9 @@ learnRouter.get(
 learnRouter.get(
   '/exercises/:id',
   asyncHandler(async (req, res) => {
+    const id = String(req.params.id);
     const exercise = await prisma.exercise.findFirst({
-      where: { OR: [{ id: req.params.id }, { slug: req.params.id }] },
+      where: { OR: [{ id }, { slug: id }] },
       include: { primaryMuscle: true, subMuscle: true },
     });
     if (!exercise) throw new AppError(404, 'Exercise not found', 'EXERCISE_NOT_FOUND');

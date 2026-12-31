@@ -117,7 +117,7 @@ progressRouter.post(
 progressRouter.post(
   '/photos/:id/complete',
   asyncHandler(async (req, res) => {
-    const photo = await prisma.progressPhoto.findFirst({ where: { id: req.params.id, userId: req.user!.id } });
+    const photo = await prisma.progressPhoto.findFirst({ where: { id: String(req.params.id), userId: req.user!.id } });
     if (!photo) throw new AppError(404, 'Progress photo not found', 'PHOTO_NOT_FOUND');
 
     await publishEvent(KAFKA_TOPICS.CHECKIN_LOGGED, req.user!.id, {

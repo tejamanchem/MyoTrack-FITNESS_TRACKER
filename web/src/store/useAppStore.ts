@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { api, toApiGoal, toApiMeal } from '../api/endpoints';
 import {
   AUTO_PLANS,
   INITIAL_MEALS,
@@ -143,6 +144,16 @@ export const useAppStore = create<AppState>()(
               ? { ...d, distance: Number((walked.value + ran.value).toFixed(1)), calories: caloriesBurned.value }
               : d,
           );
+          if (s.apiMode === 'live') {
+            void api.syncTelemetry({
+              date: new Date().toISOString().slice(0, 10),
+              source: 'manual',
+              steps: Math.round((walked.value + ran.value) * 1250),
+              walkKm: walked.value,
+              runKm: ran.value,
+              activeCalories: caloriesBurned.value,
+            }).catch(() => undefined);
+          }
           return { walked, ran, caloriesBurned, weekly, toast: `Updated ${kind === 'calories' ? 'Calories Burned' : kind}` };
         }),
 
@@ -152,6 +163,16 @@ export const useAppStore = create<AppState>()(
           const weekly = s.weekly.map((d) =>
             d.day === 'Thu' ? { ...d, distance: Number((walked.value + s.ran.value).toFixed(1)) } : d,
           );
+          if (s.apiMode === 'live') {
+            void api.syncTelemetry({
+              date: new Date().toISOString().slice(0, 10),
+              source: 'manual',
+              steps: Math.round((walked.value + s.ran.value) * 1250),
+              walkKm: walked.value,
+              runKm: s.ran.value,
+              activeCalories: s.caloriesBurned.value,
+            }).catch(() => undefined);
+          }
           return { walked, weekly, user: { ...s.user, lastSynced: 'Just now' }, toast: 'Health data synced (+0.2 km)' };
         }),
 
@@ -159,6 +180,11 @@ export const useAppStore = create<AppState>()(
         set((s) => {
           const caloriesBurned = { ...s.caloriesBurned, value: s.caloriesBurned.value + kcal };
           const weekly = s.weekly.map((d) => (d.day === 'Thu' ? { ...d, calories: caloriesBurned.value } : d));
+          if (s.apiMode === 'live') {
+            void api.startWorkoutSession(title)
+              .then((sess) => api.completeWorkoutSession(sess.id, mins * 60, kcal))
+              .catch(() => undefined);
+          }
           return {
             caloriesBurned,
             weekly,
@@ -176,6 +202,9 @@ export const useAppStore = create<AppState>()(
       applyAutoPlan: (splitId) => {
         const plan = AUTO_PLANS.find((p) => p.id === splitId);
         if (!plan) return;
+        if (get().apiMode === 'live') {
+          void api.generateAutoPlan(splitId).catch(() => undefined);
+        }
         set({
           activePlanId: splitId,
           scheduleDays: plan.build(),
@@ -218,42 +247,104 @@ export const useAppStore = create<AppState>()(
           toast: 'Day updated',
         })),
 
-      addMealItem: (slot, item) =>
+      addMealItem: (slot, item) => {
+        if (get().apiMode === 'live') {
+          void api.searchFoods(item.name, item.state === 'Raw' ? 'raw' : 'cooked')
+            .then((found) => {
+              const target = found?.[0];
+              if (target) {
+                return api.logMeal({
+                  foodId: target.id,
+                  date: new Date().toISOString().slice(0, 10),
+                  mealType: toApiMeal(slot),
+                  state: item.state === 'Raw' ? 'raw' : 'cooked',
+                  grams: item.grams,
+                });
+              }
+            })
+            .catch(() => undefined);
+        }
         set((s) => ({
           meals: { ...s.meals, [slot]: [...s.meals[slot], item] },
           toast: `Logged ${item.grams}g ${item.name} (${item.kcal} kcal) to ${slot}`,
-        })),
+        }));
+      },
 
-      removeMealItem: (slot, id) =>
+      removeMealItem: (slot, id) => {
+        if (get().apiMode === 'live') {
+          void api.deleteMealLog(id).catch(() => undefined);
+        }
         set((s) => ({
           meals: { ...s.meals, [slot]: s.meals[slot].filter((m) => m.id !== id) },
           toast: 'Meal item removed',
-        })),
+        }));
+      },
 
-      addCustomFood: (food) =>
-        set((s) => ({ customFoods: [food, ...s.customFoods], toast: `Saved custom food "${food.name}"` })),
+      addCustomFood: (food) => {
+        if (get().apiMode === 'live') {
+          void api.createCustomFood({
+            name: food.name,
+            calories: food.cooked.kcal,
+            proteinG: food.cooked.p,
+            carbsG: food.cooked.c,
+            fatG: food.cooked.f,
+            fiberG: food.cooked.fib,
+          }).catch(() => undefined);
+        }
+        set((s) => ({ customFoods: [food, ...s.customFoods], toast: `Saved custom food "${food.name}"` }));
+      },
 
-      setGoal: (goal) => set((s) => ({ user: { ...s.user, goal } })),
+      setGoal: (goal) => {
+        if (get().apiMode === 'live') {
+          void api.updateProfile({ goal: toApiGoal(goal) }).catch(() => undefined);
+        }
+        set((s) => ({ user: { ...s.user, goal } }));
+      },
 
-      applyMacroTargets: (calorieTarget, proteinTarget, carbsTarget, fatTarget) =>
-        set({ calorieTarget, proteinTarget, carbsTarget, fatTarget, toast: `Targets updated to ${calorieTarget} kcal` }),
+      applyMacroTargets: (calorieTarget, proteinTarget, carbsTarget, fatTarget) => {
+        if (get().apiMode === 'live') {
+          void api.updateProfile({
+            calorieTarget,
+            proteinTargetG: proteinTarget,
+            carbsTargetG: carbsTarget,
+            fatTargetG: fatTarget,
+          }).catch(() => undefined);
+        }
+        set({ calorieTarget, proteinTarget, carbsTarget, fatTarget, toast: `Targets updated to ${calorieTarget} kcal` });
+      },
 
-      setWeightUnit: (weightUnit) => set({ weightUnit }),
+      setWeightUnit: (weightUnit) => {
+        if (get().apiMode === 'live') {
+          void api.updateProfile({ weightUnit }).catch(() => undefined);
+        }
+        set({ weightUnit });
+      },
 
       logTodayWeight: (val) =>
         set((s) => {
           const kg = Number((s.weightUnit === 'lb' ? val / 2.20462 : val).toFixed(1));
           const weights = s.weights.map((w, i) => (i === s.weights.length - 1 ? { ...w, kg } : w));
+          if (s.apiMode === 'live') {
+            void api.logWeight(new Date().toISOString().slice(0, 10), val, s.weightUnit).catch(() => undefined);
+          }
           return { weights, user: { ...s.user, weightKg: kg }, toast: `Logged ${val.toFixed(1)} ${s.weightUnit}` };
         }),
 
       addProgressPhoto: (photo) =>
         set((s) => ({ photos: [...s.photos, photo], toast: `Saved encrypted ${photo.pose} check-in` })),
 
-      createRoom: (room) => set((s) => ({ rooms: [room, ...s.rooms], toast: `Created "${room.name}"` })),
+      createRoom: (room) => {
+        if (get().apiMode === 'live') {
+          void api.createRoom(room.name, ['pushups', 'pullups', 'squats', 'plank']).catch(() => undefined);
+        }
+        set((s) => ({ rooms: [room, ...s.rooms], toast: `Created "${room.name}"` }));
+      },
 
       joinRoom: (code) => {
         const clean = code.trim().toUpperCase();
+        if (get().apiMode === 'live') {
+          void api.joinRoom(clean).catch(() => undefined);
+        }
         const existing = get().rooms.find((r) => r.code === clean);
         if (existing) return existing;
         const room: ChallengeRoom = {
@@ -278,7 +369,10 @@ export const useAppStore = create<AppState>()(
         return room;
       },
 
-      submitChallengeAttempt: (roomId, challengeId, value, proof) =>
+      submitChallengeAttempt: (roomId, challengeId, value, proof) => {
+        if (get().apiMode === 'live') {
+          void api.submitChallenge(challengeId, value, proof ? 'proof://attached' : null).catch(() => undefined);
+        }
         set((s) => ({
           rooms: s.rooms.map((r) => {
             if (r.id !== roomId) return r;
@@ -316,9 +410,13 @@ export const useAppStore = create<AppState>()(
             return { ...r, challenges, members, feed };
           }),
           toast: 'Attempt logged · Leaderboard updated!',
-        })),
+        }));
+      },
 
-      toggleReaction: (roomId, feedId, emoji) =>
+      toggleReaction: (roomId, feedId, emoji) => {
+        if (get().apiMode === 'live') {
+          void api.reactToFeedEvent(feedId, emoji).catch(() => undefined);
+        }
         set((s) => ({
           rooms: s.rooms.map((r) =>
             r.id !== roomId
@@ -338,9 +436,13 @@ export const useAppStore = create<AppState>()(
                   }),
                 },
           ),
-        })),
+        }));
+      },
 
-      postFeedMessage: (roomId, text) =>
+      postFeedMessage: (roomId, text) => {
+        if (get().apiMode === 'live') {
+          void api.postFeedNote(roomId, text).catch(() => undefined);
+        }
         set((s) => ({
           rooms: s.rooms.map((r) =>
             r.id !== roomId
@@ -361,7 +463,8 @@ export const useAppStore = create<AppState>()(
                   ],
                 },
           ),
-        })),
+        }));
+      },
 
       resetDemo: () => set({ ...initialSnapshot(), toast: 'Sample data restored' }),
     }),
