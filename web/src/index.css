@@ -1,0 +1,74 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    background-color: #0B0D10;
+    color: #F8FAFC;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', sans-serif;
+  }
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom sleek range slider */
+input[type='range'].mt-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 999px;
+  background: #0B0D10;
+  border: 1px solid #222933;
+  outline: none;
+}
+
+input[type='range'].mt-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #C6FF00;
+  border: 3px solid #0B0D10;
+  box-shadow: 0 0 0 1px #C6FF00, 0 4px 12px rgba(198, 255, 0, 0.35);
+  cursor: pointer;
+}
+
+/* Exercise preview animations */
+.m-press { animation: animPress 1.9s ease-in-out infinite; }
+@keyframes animPress {
+  0%, 100% { transform: translateY(7px); }
+  50% { transform: translateY(-9px); }
+}
+
+.m-pull { animation: animPull 2s ease-in-out infinite; }
+@keyframes animPull {
+  0%, 100% { transform: translateY(-8px); }
+  50% { transform: translateY(8px); }
+}
+
+.m-curl { transform-origin: 28px 34px; animation: animCurl 1.8s ease-in-out infinite; }
+@keyframes animCurl {
+  0%, 100% { transform: rotate(22deg); }
+  50% { transform: rotate(-68deg); }
+}
+
+.m-squat { animation: animSquat 2.1s ease-in-out infinite; }
+@keyframes animSquat {
+  0%, 100% { transform: translateY(0px); }
+  52% { transform: translateY(10px); }
+}
+
+.m-raise { transform-origin: 32px 24px; animation: animRaise 2s ease-in-out infinite; }
+.m-raise-r { transform-origin: 32px 24px; animation: animRaiseR 2s ease-in-out infinite; }
+@keyframes animRaise { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(62deg); } }
+@keyframes animRaiseR { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-62deg); } }
+
+.m-core { animation: animCore 2.2s ease-in-out infinite; }
+@keyframes animCore { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-3px); } }
+
+.anim-paused * { animation-play-state: paused !important; }
+.anim-slow * { animation-duration: 3.8s !important; }

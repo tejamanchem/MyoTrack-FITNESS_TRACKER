@@ -133,6 +133,7 @@ MyoTrack-FITNESS_TRACKER/
 ## Full-Stack Production Monorepo
 
 Alongside the zero-dependency interactive prototype at the root (`index.html`), this repository now includes the complete full-stack implementation:
+- **`web/`** — Responsive desktop/tablet/mobile **React 18 + Vite + TypeScript + Tailwind CSS + TanStack Query + Zustand** web application with persistent sidebar, mobile bottom nav, Demo Mode fallback, live `/api/v1` auth, and full interactivity across all 5 modules.
 - **`backend/`** — Node.js + TypeScript + Express + PostgreSQL/Prisma + Redis (caching & Sorted Set leaderboards) + Kafka/Redpanda (`workout.completed`, `checkin.logged`, `challenge.rep_submitted`) + MinIO/S3 pre-signed private photo pipeline + `docker-compose.yml` + OpenAPI (`/api/docs`) + Postman collection.
 - **`mobile/`** — React Native (Expo + TypeScript) + TanStack Query + Zustand + React Navigation (5 tabs) + MMKV offline mutation queue + Health Connect/HealthKit adapter + `expo-video` looping demos + direct S3 PUT photo uploads.
 
