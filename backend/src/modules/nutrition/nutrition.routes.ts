@@ -76,8 +76,12 @@ nutritionRouter.get(
     const rows = await prisma.food.findMany({
       where: {
         ...(state ? { state } : {}),
-        ...(q ? { OR: [{ name: { contains: q, mode: 'insensitive' } }, { category: { contains: q, mode: 'insensitive' } }] } : {}),
-        OR: [{ isCustom: false }, { ownerId: req.user!.id }],
+        AND: [
+          { OR: [{ isCustom: false }, { ownerId: req.user!.id }] },
+          ...(q
+            ? [{ OR: [{ name: { contains: q, mode: 'insensitive' as const } }, { category: { contains: q, mode: 'insensitive' as const } }] }]
+            : []),
+        ],
       },
       orderBy: [{ name: 'asc' }, { state: 'asc' }],
       take: 40,

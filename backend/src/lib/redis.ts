@@ -52,9 +52,18 @@ export function getIsoWeekKey(date = new Date()): string {
   return `${d.getUTCFullYear()}-W${String(weekNo).padStart(2, '0')}`;
 }
 
-export async function leaderboardIncrement(roomId: string, userId: string, points: number): Promise<void> {
+export async function leaderboardIncrement(
+  roomId: string,
+  userId: string,
+  points: number,
+  dedupKey?: string,
+): Promise<void> {
   try {
     if (redis.status !== 'ready') return;
+    if (dedupKey) {
+      const first = await redis.set(`lb:dedup:${dedupKey}`, '1', 'EX', 60 * 60 * 24, 'NX');
+      if (!first) return; // Already applied for this submission
+    }
     const wk = getIsoWeekKey();
     await redis.zincrby(`lb:${roomId}:week:${wk}`, points, userId);
     await redis.zincrby(`lb:${roomId}:all`, points, userId);

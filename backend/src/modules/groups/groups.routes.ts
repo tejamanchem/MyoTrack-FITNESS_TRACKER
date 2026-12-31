@@ -304,8 +304,8 @@ groupsRouter.post(
       },
     });
 
-    // Immediate Redis ZSET update for crisp UX + Kafka event for async pipelines
-    await leaderboardIncrement(challenge.roomId, req.user!.id, pointsAwarded);
+    // Idempotent Redis ZSET update (deduped by submission.id) + Kafka event for async feed/analytics
+    await leaderboardIncrement(challenge.roomId, req.user!.id, pointsAwarded, submission.id);
     await publishEvent(KAFKA_TOPICS.CHALLENGE_REP_SUBMITTED, challenge.roomId, {
       userId: req.user!.id,
       userName: user.name,

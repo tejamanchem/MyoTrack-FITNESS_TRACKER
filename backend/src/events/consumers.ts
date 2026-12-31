@@ -36,7 +36,7 @@ export async function startKafkaConsumers(): Promise<() => Promise<void>> {
         try {
           if (topic === KAFKA_TOPICS.CHALLENGE_REP_SUBMITTED) {
             const evt = challengeRepSubmittedSchema.parse(raw);
-            await leaderboardIncrement(evt.roomId, evt.userId, evt.pointsAwarded);
+            await leaderboardIncrement(evt.roomId, evt.userId, evt.pointsAwarded, evt.submissionId);
             await prisma.activityEvent.create({
               data: {
                 roomId: evt.roomId,
