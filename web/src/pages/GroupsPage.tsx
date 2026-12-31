@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import { ChallengeItem, ChallengeRoom } from '../types';
+import { LiveCoachingStudio } from '../components/LiveCoachingStudio';
 
 interface LiveSessionItem {
   id: string;
@@ -404,26 +405,18 @@ export function GroupsPage() {
           </div>
 
           {activeCall && (
-            <div className="overflow-hidden rounded-2xl border border-[#C6FF00]/40 bg-[#0B0D10]">
-              <div className="flex items-center justify-between border-b border-[#222933] bg-[#14181F] px-4 py-3">
-                <div className="flex items-center gap-2">
-                  <span className="h-2 w-2 animate-pulse rounded-full bg-rose-500" />
-                  <span className="text-sm font-bold">{activeCall.title}</span>
-                </div>
-                <div className="flex gap-2">
-                  <a href={activeCall.meetingUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-[#2E3745] px-3 py-1 text-xs font-bold text-[#38BDF8]">
-                    Open External <ExternalLink className="h-3 w-3" />
-                  </a>
-                  <button type="button" onClick={() => setActiveCall(null)} className="rounded-lg bg-rose-500/20 px-3 py-1 text-xs font-bold text-rose-300">Leave Call</button>
-                </div>
-              </div>
-              <iframe
-                src={activeCall.meetingUrl}
-                title={activeCall.title}
-                allow="camera; microphone; fullscreen; display-capture"
-                className="h-[520px] w-full border-0"
-              />
-            </div>
+            <LiveCoachingStudio
+              title={activeCall.title}
+              host={activeCall.host}
+              focus={activeCall.focus}
+              meetingUrl={activeCall.meetingUrl}
+              provider={activeCall.provider}
+              onLeave={() => setActiveCall(null)}
+              onCopyLink={() => {
+                navigator.clipboard?.writeText(activeCall.meetingUrl);
+                showToast('Meeting link copied!');
+              }}
+            />
           )}
 
           <div className="grid gap-4 md:grid-cols-2">
