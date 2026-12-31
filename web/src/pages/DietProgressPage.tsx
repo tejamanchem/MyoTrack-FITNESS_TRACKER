@@ -1,7 +1,8 @@
-import { ChangeEvent, useMemo, useState } from 'react';
-import { Camera, Lock, Plus, Search, Trash2, TrendingDown, X } from 'lucide-react';
+import { ChangeEvent, useEffect, useMemo, useState } from 'react';
+import { Camera, Globe, Lock, Plus, Search, Sparkles, Trash2, TrendingDown, X } from 'lucide-react';
+import { api } from '../api/endpoints';
 import { BeforeAfterSlider, WeightTrendChart } from '../components/Visuals';
-import { FOODS } from '../data/seed';
+import { EXPANDED_FOODS, getFoodSmartSuggestions } from '../data/richLibrary';
 import { useAppStore } from '../store/useAppStore';
 import { FoodRecord, FoodState, Goal, MealSlot, PoseTag } from '../types';
 
@@ -43,16 +44,79 @@ export function DietProgressPage() {
   const [cfP, setCfP] = useState('8');
   const [cfC, setCfC] = useState('22');
   const [cfF, setCfF] = useState('2');
+  const [cfFib, setCfFib] = useState('3');
 
   const [weightInp, setWeightInp] = useState(String(weights[weights.length - 1].kg));
   const [poseTag, setPoseTag] = useState<PoseTag>('Front');
+  const [liveResults, setLiveResults] = useState<Array<FoodRecord & { source?: string }>>([]);
+  const [searchingLive, setSearchingLive] = useState(false);
 
-  const allFoods = useMemo(() => [...customFoods, ...FOODS], [customFoods]);
-  const matches = useMemo(() => {
+  const allFoods = useMemo(() => [...customFoods, ...EXPANDED_FOODS], [customFoods]);
+  const localMatches = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return [];
     return allFoods.filter((f) => f.name.toLowerCase().includes(q) || f.cat.toLowerCase().includes(q));
   }, [allFoods, query]);
+
+  // Automatic live fallback lookup (backend Postgres/OpenFoodFacts OR direct public OpenFoodFacts)
+  useEffect(() => {
+    const q = query.trim();
+    if (q.length < 3 || localMatches.length >= 3) {
+      setLiveResults([]);
+      setSearchingLive(false);
+      return;
+    }
+    const timer = setTimeout(async () => {
+      setSearchingLive(true);
+      try {
+        if (useAppStore.getState().apiMode === 'live') {
+          const rows = await api.searchFoods(q, foodState);
+          setLiveResults(
+            (rows ?? []).map((r: any) => {
+              const macro = { kcal: Math.round(r.calories), p: r.proteinG, c: r.carbsG, f: r.fatG, fib: r.fiberG };
+              return { id: r.id, name: r.name, cat: r.category, raw: macro, cooked: macro, source: r.source ?? 'live' };
+            }),
+          );
+        } else {
+          const res = await fetch(`https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=6&fields=product_name,brands,nutriments`);
+          const json = await res.json();
+          const parsed: Array<FoodRecord & { source?: string }> = (json.products ?? [])
+            .map((p: any, idx: number) => {
+              const n = p.nutriments ?? {};
+              const kcal = Number(n['energy-kcal_100g'] ?? 0);
+              if (!p.product_name || kcal <= 0) return null;
+              const macro = {
+                kcal: Math.round(kcal),
+                p: Number((n.proteins_100g ?? 0).toFixed(1)),
+                c: Number((n.carbohydrates_100g ?? 0).toFixed(1)),
+                f: Number((n.fat_100g ?? 0).toFixed(1)),
+                fib: Number((n.fiber_100g ?? 0).toFixed(1)),
+              };
+              return {
+                id: `off-${idx}-${Date.now()}`,
+                name: p.brands ? `${p.product_name} (${String(p.brands).split(',')[0]})` : p.product_name,
+                cat: 'Global Lookup',
+                raw: macro,
+                cooked: macro,
+                source: 'openfoodfacts',
+              };
+            })
+            .filter(Boolean);
+          setLiveResults(parsed);
+        }
+      } catch {
+        setLiveResults([]);
+      } finally {
+        setSearchingLive(false);
+      }
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [query, localMatches.length, foodState]);
+
+  const matches = useMemo(() => {
+    const seen = new Set(localMatches.map((m) => m.name.toLowerCase()));
+    return [...localMatches, ...liveResults.filter((lr) => !seen.has(lr.name.toLowerCase()))];
+  }, [localMatches, liveResults]);
 
   const totals = useMemo(() => {
     let kcal = 0, p = 0, c = 0, f = 0, fib = 0;
@@ -179,31 +243,54 @@ export function DietProgressPage() {
                 {query && <button type="button" onClick={() => setQuery('')}><X className="h-4 w-4 text-slate-500" /></button>}
               </div>
 
-              {matches.length > 0 ? (
-                <div className="mt-3 max-h-60 overflow-y-auto rounded-xl border border-[#222933] bg-[#0B0D10]">
+              {query.trim().length > 0 ? (
+                <div className="mt-3 max-h-72 overflow-y-auto rounded-xl border border-[#222933] bg-[#0B0D10]">
                   {matches.map((f) => (
                     <button
                       key={f.id}
                       type="button"
-                      onClick={() => { setPicked(f); setFoodState('cooked'); setGrams(150); }}
-                      className="flex w-full items-center justify-between border-b border-[#222933] px-4 py-2.5 text-left last:border-none hover:bg-[#1A2029]"
+                      onClick={() => { setPicked(f); setFoodState('cooked'); setGrams(100); }}
+                      className="flex w-full items-center justify-between border-b border-[#222933] px-4 py-3 text-left last:border-none hover:bg-[#1A2029]"
                     >
-                      <div>
-                        <div className="text-sm font-bold">{f.name}</div>
-                        <div className="text-xs text-slate-500">{f.cat} · Raw / Cooked</div>
+                      <div className="min-w-0 pr-2">
+                        <div className="truncate text-sm font-bold text-slate-50">{f.name}</div>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-slate-400">
+                          <span>{f.cat}</span>
+                          <span className="tabular text-[#C6FF00]">P {f.cooked.p}g</span>
+                          <span className="tabular text-[#38BDF8]">C {f.cooked.c}g</span>
+                          <span className="tabular text-rose-400">F {f.cooked.f}g</span>
+                          <span className="tabular text-emerald-400">Fib {f.cooked.fib}g</span>
+                        </div>
                       </div>
-                      <span className="tabular text-xs font-bold text-[#F59E0B]">{f.cooked.kcal} kcal / 100g</span>
+                      <span className="tabular shrink-0 text-xs font-bold text-[#F59E0B]">{f.cooked.kcal} kcal</span>
                     </button>
                   ))}
+                  {searchingLive && (
+                    <div className="flex items-center justify-center gap-2 px-4 py-3 text-xs text-[#38BDF8]">
+                      <Globe className="h-3.5 w-3.5 animate-spin" /> Searching global nutrition database...
+                    </div>
+                  )}
+                  {!searchingLive && matches.length === 0 && (
+                    <div className="px-4 py-4 text-center">
+                      <p className="text-xs text-slate-400">No exact match for "<b className="text-slate-100">{query}</b>".</p>
+                      <button
+                        type="button"
+                        onClick={() => { setCfName(query); setCustomOpen(true); }}
+                        className="mt-2 inline-flex items-center gap-1 rounded-full bg-[#C6FF00]/15 px-3 py-1 text-xs font-bold text-[#C6FF00]"
+                      >
+                        <Plus className="h-3.5 w-3.5" /> Add "{query}" with custom macros
+                      </button>
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap gap-1.5">
-                    {['Rice', 'Paneer', 'Chicken Breast', 'Eggs'].map((n) => {
+                    {['Rice (White)', 'Paneer', 'Chicken Breast', 'Idli', 'Dosa (Plain)', 'Eggs (Whole)', 'Dal (Lentils / Toor)'].map((n) => {
                       const f = allFoods.find((x) => x.name === n);
                       return f ? (
-                        <button key={n} type="button" onClick={() => { setPicked(f); setFoodState('cooked'); setGrams(150); }} className="rounded-full border border-[#222933] bg-[#0B0D10] px-3 py-1 text-xs font-semibold text-slate-300 hover:border-[#C6FF00]">
-                          {n}
+                        <button key={n} type="button" onClick={() => { setPicked(f); setFoodState('cooked'); setGrams(100); }} className="rounded-full border border-[#222933] bg-[#0B0D10] px-3 py-1 text-xs font-semibold text-slate-300 hover:border-[#C6FF00]">
+                          {n.split(' (')[0]}
                         </button>
                       ) : null;
                     })}
@@ -397,10 +484,21 @@ export function DietProgressPage() {
 
             <div className="mb-4 grid grid-cols-5 gap-1.5 text-center">
               <div className="rounded-xl border border-[#222933] bg-[#0B0D10] py-2"><div className="tabular text-sm font-extrabold text-[#F59E0B]">{scaled.kcal}</div><div className="text-[9.5px] text-slate-500">kcal</div></div>
-              <div className="rounded-xl border border-[#222933] bg-[#0B0D10] py-2"><div className="tabular text-sm font-extrabold text-[#C6FF00]">{scaled.p}</div><div className="text-[9.5px] text-slate-500">Prot</div></div>
-              <div className="rounded-xl border border-[#222933] bg-[#0B0D10] py-2"><div className="tabular text-sm font-extrabold text-[#38BDF8]">{scaled.c}</div><div className="text-[9.5px] text-slate-500">Carb</div></div>
-              <div className="rounded-xl border border-[#222933] bg-[#0B0D10] py-2"><div className="tabular text-sm font-extrabold text-rose-400">{scaled.f}</div><div className="text-[9.5px] text-slate-500">Fat</div></div>
-              <div className="rounded-xl border border-[#222933] bg-[#0B0D10] py-2"><div className="tabular text-sm font-extrabold text-emerald-400">{scaled.fib}</div><div className="text-[9.5px] text-slate-500">Fiber</div></div>
+              <div className="rounded-xl border border-[#222933] bg-[#0B0D10] py-2"><div className="tabular text-sm font-extrabold text-[#C6FF00]">{scaled.p}g</div><div className="text-[9.5px] text-slate-500">Protein</div></div>
+              <div className="rounded-xl border border-[#222933] bg-[#0B0D10] py-2"><div className="tabular text-sm font-extrabold text-[#38BDF8]">{scaled.c}g</div><div className="text-[9.5px] text-slate-500">Carbs</div></div>
+              <div className="rounded-xl border border-[#222933] bg-[#0B0D10] py-2"><div className="tabular text-sm font-extrabold text-rose-400">{scaled.f}g</div><div className="text-[9.5px] text-slate-500">Fat</div></div>
+              <div className="rounded-xl border border-[#222933] bg-[#0B0D10] py-2"><div className="tabular text-sm font-extrabold text-emerald-400">{scaled.fib}g</div><div className="text-[9.5px] text-slate-500">Fiber</div></div>
+            </div>
+
+            <div className="mb-4 rounded-xl border border-[#38BDF8]/25 bg-[#38BDF8]/5 p-3">
+              <div className="mb-1 flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-wider text-[#38BDF8]">
+                <Sparkles className="h-3 w-3" /> Smart Nutrition Suggestions
+              </div>
+              <ul className="space-y-1 text-[11.5px] text-slate-300">
+                {getFoodSmartSuggestions(picked, foodState).map((tip, i) => (
+                  <li key={i}>• {tip}</li>
+                ))}
+              </ul>
             </div>
 
             <div className="mb-4 grid grid-cols-4 gap-1.5">
@@ -433,17 +531,18 @@ export function DietProgressPage() {
               <button type="button" onClick={() => setCustomOpen(false)} className="rounded-lg border border-[#222933] p-1.5 text-slate-400"><X className="h-4 w-4" /></button>
             </div>
             <input value={cfName} onChange={(e) => setCfName(e.target.value)} placeholder="Food name (per 100g)" className="w-full rounded-xl border border-[#2E3745] bg-[#0B0D10] px-3.5 py-2.5 text-sm" />
-            <div className="grid grid-cols-4 gap-2">
-              <input value={cfKcal} onChange={(e) => setCfKcal(e.target.value)} placeholder="kcal" className="tabular rounded-xl border border-[#222933] bg-[#0B0D10] px-2.5 py-2 text-sm" />
-              <input value={cfP} onChange={(e) => setCfP(e.target.value)} placeholder="P" className="tabular rounded-xl border border-[#222933] bg-[#0B0D10] px-2.5 py-2 text-sm" />
-              <input value={cfC} onChange={(e) => setCfC(e.target.value)} placeholder="C" className="tabular rounded-xl border border-[#222933] bg-[#0B0D10] px-2.5 py-2 text-sm" />
-              <input value={cfF} onChange={(e) => setCfF(e.target.value)} placeholder="F" className="tabular rounded-xl border border-[#222933] bg-[#0B0D10] px-2.5 py-2 text-sm" />
+            <div className="grid grid-cols-5 gap-2">
+              <label className="text-[10px] text-slate-400">kcal<input value={cfKcal} onChange={(e) => setCfKcal(e.target.value)} className="tabular mt-1 w-full rounded-xl border border-[#222933] bg-[#0B0D10] px-2 py-2 text-xs text-slate-50" /></label>
+              <label className="text-[10px] text-[#C6FF00]">Prot (g)<input value={cfP} onChange={(e) => setCfP(e.target.value)} className="tabular mt-1 w-full rounded-xl border border-[#222933] bg-[#0B0D10] px-2 py-2 text-xs text-slate-50" /></label>
+              <label className="text-[10px] text-[#38BDF8]">Carb (g)<input value={cfC} onChange={(e) => setCfC(e.target.value)} className="tabular mt-1 w-full rounded-xl border border-[#222933] bg-[#0B0D10] px-2 py-2 text-xs text-slate-50" /></label>
+              <label className="text-[10px] text-rose-400">Fat (g)<input value={cfF} onChange={(e) => setCfF(e.target.value)} className="tabular mt-1 w-full rounded-xl border border-[#222933] bg-[#0B0D10] px-2 py-2 text-xs text-slate-50" /></label>
+              <label className="text-[10px] text-emerald-400">Fib (g)<input value={cfFib} onChange={(e) => setCfFib(e.target.value)} className="tabular mt-1 w-full rounded-xl border border-[#222933] bg-[#0B0D10] px-2 py-2 text-xs text-slate-50" /></label>
             </div>
             <button
               type="button"
               onClick={() => {
                 if (!cfName.trim()) return;
-                const vals = { kcal: Number(cfKcal) || 0, p: Number(cfP) || 0, c: Number(cfC) || 0, f: Number(cfF) || 0, fib: 0 };
+                const vals = { kcal: Number(cfKcal) || 0, p: Number(cfP) || 0, c: Number(cfC) || 0, f: Number(cfF) || 0, fib: Number(cfFib) || 0 };
                 const rec: FoodRecord = { id: `cf-${Date.now()}`, name: cfName.trim(), cat: 'Custom', raw: vals, cooked: vals };
                 addCustomFood(rec);
                 setCustomOpen(false);

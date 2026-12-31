@@ -1,15 +1,19 @@
 import { useEffect, useState } from 'react';
-import { Camera, Dumbbell, Flame, History, Play, RefreshCw, TrendingDown, X } from 'lucide-react';
+import { Activity, Camera, Dumbbell, Flame, History, Play, RefreshCw, TrendingDown, X } from 'lucide-react';
 import { KpiRing, MiniSparkline, MotionPreview, WeeklyBarChart } from '../components/Visuals';
 import { useAppStore } from '../store/useAppStore';
 
 export function DashboardPage() {
-  const { user, walked, ran, caloriesBurned, weekly, recentSessions, scheduleDays, weights, bumpKpi, syncHealth, completeWorkout, setTab } = useAppStore();
+  const { user, walked, ran, caloriesBurned, weekly, recentSessions, scheduleDays, weights, bumpKpi, syncHealth, completeWorkout, logTodayWeight, setTab, showToast } = useAppStore();
   const [workoutOpen, setWorkoutOpen] = useState(false);
   const [doneSets, setDoneSets] = useState<Record<string, boolean>>({});
   const [restSec, setRestSec] = useState(0);
   const [syncing, setSyncing] = useState(false);
   const [startedAt, setStartedAt] = useState<number>(Date.now());
+  const [qWalk, setQWalk] = useState(String(walked.value));
+  const [qRun, setQRun] = useState(String(ran.value));
+  const [qCal, setQCal] = useState(String(caloriesBurned.value));
+  const [qWeight, setQWeight] = useState(String(weights[weights.length - 1].kg));
 
   const todayDay = scheduleDays[3] ?? scheduleDays[0]; // Thu
   const activeWorkout = todayDay.exercises.length ? todayDay : scheduleDays[0];
@@ -90,6 +94,62 @@ export function DashboardPage() {
           </button>
         </section>
       </div>
+
+      {/* Unified Live Daily Tracker */}
+      <section className="rounded-2xl border border-[#222933] bg-[#14181F] p-5">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="flex items-center gap-2 text-base font-bold text-slate-50">
+              <Activity className="h-4 w-4 text-[#C6FF00]" /> Unified Daily Tracker
+            </h3>
+            <p className="text-xs text-slate-400">Log walk, run, calories &amp; weight in one place — updates rings, weekly chart &amp; DB live.</p>
+          </div>
+          <span className="rounded-full bg-[#C6FF00]/15 px-2.5 py-0.5 text-[10.5px] font-bold text-[#C6FF00]">Single Logger</span>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          <label className="block">
+            <span className="text-[11px] font-semibold text-[#38BDF8]">Walked (km)</span>
+            <input type="number" step="0.1" value={qWalk} onChange={(e) => setQWalk(e.target.value)} className="tabular mt-1 w-full rounded-xl border border-[#2E3745] bg-[#0B0D10] px-3 py-2 text-sm outline-none focus:border-[#38BDF8]" />
+          </label>
+          <label className="block">
+            <span className="text-[11px] font-semibold text-[#38BDF8]">Ran (km)</span>
+            <input type="number" step="0.1" value={qRun} onChange={(e) => setQRun(e.target.value)} className="tabular mt-1 w-full rounded-xl border border-[#2E3745] bg-[#0B0D10] px-3 py-2 text-sm outline-none focus:border-[#38BDF8]" />
+          </label>
+          <label className="block">
+            <span className="text-[11px] font-semibold text-[#F59E0B]">Burned (kcal)</span>
+            <input type="number" step="10" value={qCal} onChange={(e) => setQCal(e.target.value)} className="tabular mt-1 w-full rounded-xl border border-[#2E3745] bg-[#0B0D10] px-3 py-2 text-sm outline-none focus:border-[#F59E0B]" />
+          </label>
+          <label className="block">
+            <span className="text-[11px] font-semibold text-emerald-400">Weight (kg)</span>
+            <input type="number" step="0.1" value={qWeight} onChange={(e) => setQWeight(e.target.value)} className="tabular mt-1 w-full rounded-xl border border-[#2E3745] bg-[#0B0D10] px-3 py-2 text-sm outline-none focus:border-emerald-400" />
+          </label>
+          <div className="flex items-end">
+            <button
+              type="button"
+              onClick={() => {
+                const wVal = Math.max(0, parseFloat(qWalk) || 0);
+                const rVal = Math.max(0, parseFloat(qRun) || 0);
+                const cVal = Math.max(0, parseInt(qCal, 10) || 0);
+                const wt = parseFloat(qWeight) || currW;
+                useAppStore.setState((s) => ({
+                  walked: { ...s.walked, value: Number(wVal.toFixed(1)) },
+                  ran: { ...s.ran, value: Number(rVal.toFixed(1)) },
+                  caloriesBurned: { ...s.caloriesBurned, value: cVal },
+                  weekly: s.weekly.map((d) =>
+                    d.day === 'Thu' ? { ...d, distance: Number((wVal + rVal).toFixed(1)), calories: cVal } : d,
+                  ),
+                }));
+                logTodayWeight(wt);
+                syncHealth();
+                showToast('All daily metrics logged & synced!');
+              }}
+              className="w-full rounded-xl bg-[#C6FF00] py-2.5 text-xs font-extrabold text-[#0B0D10] transition hover:brightness-105"
+            >
+              Save Today's Log
+            </button>
+          </div>
+        </div>
+      </section>
 
       {/* Middle Grid: Weekly Bar Chart + Body Progress & History */}
       <div className="grid gap-5 xl:grid-cols-12">

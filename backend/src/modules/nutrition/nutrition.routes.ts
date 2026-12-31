@@ -65,6 +65,72 @@ function computeWellnessEstimate(weightKg: number, goal: 'cut' | 'maintain' | 'b
 export const nutritionRouter = Router();
 nutritionRouter.use(requireAuth);
 
+async function lookupOpenFoodFacts(query: string, targetState: 'raw' | 'cooked') {
+  try {
+    const url = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(query)}&search_simple=1&action=process&json=1&page_size=8&fields=product_name,brands,categories_tags,nutriments`;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3800);
+    const res = await fetch(url, { signal: controller.signal, headers: { 'User-Agent': 'MyoTrack/1.0' } });
+    clearTimeout(timer);
+    if (!res.ok) return [];
+    const data = (await res.json()) as { products?: Array<{ product_name?: string; brands?: string; nutriments?: Record<string, number> }> };
+    const results: Array<{
+      id: string;
+      slug: string;
+      name: string;
+      category: string;
+      basisGrams: number;
+      state: 'raw' | 'cooked';
+      calories: number;
+      proteinG: number;
+      carbsG: number;
+      fatG: number;
+      fiberG: number;
+      isCustom: boolean;
+      source: string;
+    }> = [];
+
+    for (const p of data.products ?? []) {
+      const name = (p.product_name ?? '').trim();
+      const n = p.nutriments ?? {};
+      const kcal = Number(n['energy-kcal_100g'] ?? n['energy-kcal'] ?? 0);
+      if (!name || kcal <= 0) continue;
+      const slug = `off-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 48)}`;
+      const proteinG = Number((n.proteins_100g ?? 0).toFixed(1));
+      const carbsG = Number((n.carbohydrates_100g ?? 0).toFixed(1));
+      const fatG = Number((n.fat_100g ?? 0).toFixed(1));
+      const fiberG = Number((n.fiber_100g ?? 0).toFixed(1));
+
+      try {
+        const cached = await prisma.food.upsert({
+          where: { slug_state: { slug, state: targetState } },
+          update: {},
+          create: {
+            slug,
+            name: p.brands ? `${name} (${p.brands.split(',')[0]})` : name,
+            category: 'Global Lookup',
+            basisGrams: 100,
+            state: targetState,
+            calories: Math.round(kcal),
+            proteinG,
+            carbsG,
+            fatG,
+            fiberG,
+            isCustom: false,
+          },
+        });
+        results.push({ ...cached, source: 'openfoodfacts_live' });
+      } catch {
+        // skip duplicate/invalid
+      }
+      if (results.length >= 6) break;
+    }
+    return results;
+  } catch {
+    return [];
+  }
+}
+
 nutritionRouter.get(
   '/foods',
   validate({ query: searchQuerySchema }),
@@ -87,7 +153,18 @@ nutritionRouter.get(
       take: 40,
     });
 
-    const foods = rows.map(f => ({
+    let combined: Array<(typeof rows)[number] & { source?: string }> = rows.map(r => ({ ...r, source: r.isCustom ? 'custom' : 'myotrack_db' }));
+
+    // Fallback to live OpenFoodFacts global lookup when DB has sparse matches
+    if (q.length >= 2 && combined.length < 3) {
+      const live = await lookupOpenFoodFacts(q, state ?? 'cooked');
+      const seen = new Set(combined.map(x => x.id));
+      for (const item of live) {
+        if (!seen.has(item.id)) combined.push(item as any);
+      }
+    }
+
+    const foods = combined.map(f => ({
       ...f,
       ...(grams ? { scaled: scaleMacros(f, grams) } : {}),
     }));

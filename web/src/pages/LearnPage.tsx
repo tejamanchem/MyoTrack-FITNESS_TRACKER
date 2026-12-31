@@ -1,40 +1,44 @@
 import { useState } from 'react';
-import { ChevronRight, Pause, Play, Plus, X } from 'lucide-react';
+import { ChevronRight, Sparkles } from 'lucide-react';
+import { ExerciseDetailModal } from '../components/ExerciseDetailModal';
 import { MotionPreview, MuscleDiagram } from '../components/Visuals';
-import { EXERCISES, MUSCLES } from '../data/seed';
+import { CHEST_SUB_GUIDES, RICH_EXERCISES, RichExercise } from '../data/richLibrary';
+import { MUSCLES } from '../data/seed';
 import { useAppStore } from '../store/useAppStore';
-import { ExerciseGuide } from '../types';
 
 export function LearnPage() {
   const { selectedDayIdx, scheduleDays, addExerciseToDay } = useAppStore();
   const [selectedMuscle, setSelectedMuscle] = useState('Chest');
   const [selectedSub, setSelectedSub] = useState<string | null>(null);
   const [side, setSide] = useState<'front' | 'back'>('front');
-  const [detail, setDetail] = useState<ExerciseGuide | null>(null);
-  const [paused, setPaused] = useState(false);
-  const [slow, setSlow] = useState(false);
+  const [visualMode, setVisualMode] = useState<'realistic' | 'interactive'>('realistic');
+  const [detail, setDetail] = useState<RichExercise | null>(null);
 
   const info = MUSCLES.find((m) => m.id === selectedMuscle) ?? MUSCLES[0];
-  const filtered = EXERCISES.filter(
+  const filtered = RICH_EXERCISES.filter(
     (e) => e.muscle === selectedMuscle && (!selectedSub || e.subMuscle === selectedSub),
   );
+  const activeChestGuide = selectedMuscle === 'Chest' && selectedSub
+    ? CHEST_SUB_GUIDES.find((g) => g.id === selectedSub)
+    : null;
 
   const pickMuscle = (m: string) => {
     setSelectedMuscle(m);
     setSelectedSub(null);
     const found = MUSCLES.find((x) => x.id === m);
     if (found) setSide(found.defaultSide);
+    setVisualMode(m === 'Chest' ? 'realistic' : 'interactive');
   };
 
   return (
     <div className="space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-xs font-medium text-slate-400">Muscle Anatomy &amp; Form Guides</p>
+          <p className="text-xs font-medium text-slate-400">Realistic Anatomy, Fiber Mechanics &amp; Exercise Nutrition</p>
           <h1 className="text-3xl font-extrabold tracking-tight text-slate-50">Learn</h1>
         </div>
         <span className="rounded-full border border-[#38BDF8]/30 bg-[#38BDF8]/15 px-3 py-1 text-xs font-bold text-[#38BDF8]">
-          {filtered.length} guides
+          {filtered.length} detailed guides
         </span>
       </header>
 
@@ -55,166 +59,177 @@ export function LearnPage() {
         ))}
       </div>
 
+      {/* Chest quick sub-region selector pills */}
+      {selectedMuscle === 'Chest' && (
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setSelectedSub(null)}
+            className={`rounded-xl border px-4 py-2 text-xs font-bold transition ${
+              !selectedSub ? 'border-[#C6FF00] bg-[#C6FF00]/15 text-[#C6FF00]' : 'border-[#222933] bg-[#14181F] text-slate-300'
+            }`}
+          >
+            All Chest (12)
+          </button>
+          {CHEST_SUB_GUIDES.map((g) => (
+            <button
+              key={g.id}
+              type="button"
+              onClick={() => setSelectedSub(g.id)}
+              className={`rounded-xl border px-4 py-2 text-xs font-bold transition ${
+                selectedSub === g.id
+                  ? 'border-[#C6FF00] bg-[#C6FF00]/15 text-[#C6FF00]'
+                  : 'border-[#222933] bg-[#14181F] text-slate-300 hover:border-[#344052]'
+              }`}
+            >
+              {g.title.split(' (')[0]} (4)
+            </button>
+          ))}
+        </div>
+      )}
+
       <div className="grid gap-5 lg:grid-cols-12">
-        {/* Anatomy Diagram Card */}
+        {/* Realistic Anatomy / Interactive SVG Panel */}
         <section className="rounded-2xl border border-[#222933] bg-[#14181F] p-5 lg:col-span-5">
-          <div className="mb-4 flex items-center justify-between">
+          <div className="mb-4 flex items-center justify-between gap-2">
             <div>
               <h2 className="text-base font-extrabold text-slate-50">{info.name} Anatomy</h2>
-              <p className="text-xs text-slate-400">Click regions or sub-muscles</p>
+              <p className="text-xs text-slate-400">
+                {selectedMuscle === 'Chest' ? 'Realistic upper / mid / lower fiber map' : 'Tap muscle regions'}
+              </p>
             </div>
-            <div className="flex rounded-lg border border-[#222933] bg-[#0B0D10] p-1">
-              {(['front', 'back'] as const).map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  onClick={() => setSide(s)}
-                  className={`rounded-md px-3 py-1 text-xs font-bold capitalize ${
-                    side === s ? 'bg-[#C6FF00] text-[#0B0D10]' : 'text-slate-400'
-                  }`}
-                >
-                  {s}
-                </button>
-              ))}
-            </div>
+            {selectedMuscle === 'Chest' ? (
+              <div className="flex rounded-lg border border-[#222933] bg-[#0B0D10] p-1">
+                {(['realistic', 'interactive'] as const).map((vm) => (
+                  <button
+                    key={vm}
+                    type="button"
+                    onClick={() => setVisualMode(vm)}
+                    className={`rounded-md px-2.5 py-1 text-[11px] font-bold capitalize ${
+                      visualMode === vm ? 'bg-[#C6FF00] text-[#0B0D10]' : 'text-slate-400'
+                    }`}
+                  >
+                    {vm}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div className="flex rounded-lg border border-[#222933] bg-[#0B0D10] p-1">
+                {(['front', 'back'] as const).map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    onClick={() => setSide(s)}
+                    className={`rounded-md px-3 py-1 text-xs font-bold capitalize ${
+                      side === s ? 'bg-[#C6FF00] text-[#0B0D10]' : 'text-slate-400'
+                    }`}
+                  >
+                    {s}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
-          <div className="grid items-center gap-4 sm:grid-cols-2">
+          {selectedMuscle === 'Chest' && visualMode === 'realistic' ? (
+            <div className="overflow-hidden rounded-2xl border border-[#2E3745] bg-[#0B0D10]">
+              <img src="/images/chest-anatomy.jpg" alt="Realistic Male Chest Anatomy — Upper, Middle & Lower Pecs" className="w-full object-cover" />
+            </div>
+          ) : (
             <div className="flex items-center justify-center rounded-2xl border border-[#222933] bg-[#0B0D10] p-3">
               <MuscleDiagram side={side} selected={selectedMuscle} onSelect={pickMuscle} />
             </div>
-            <div className="space-y-2">
-              <button
-                type="button"
-                onClick={() => setSelectedSub(null)}
-                className={`w-full rounded-xl border p-3 text-left transition ${
-                  !selectedSub ? 'border-[#C6FF00]/40 bg-[#C6FF00]/10' : 'border-[#222933] bg-[#0B0D10]'
-                }`}
-              >
-                <div className={`text-xs font-bold ${!selectedSub ? 'text-[#C6FF00]' : 'text-slate-200'}`}>All {info.name}</div>
-                <div className="text-[11px] text-slate-500">Full muscle group</div>
-              </button>
-              {info.subMuscles.map((sm) => (
+          )}
+
+          {/* Sub-Region Deep Dive Cards (for Chest) */}
+          {selectedMuscle === 'Chest' && (
+            <div className="mt-4 space-y-2.5">
+              {(activeChestGuide ? [activeChestGuide] : CHEST_SUB_GUIDES).map((g) => (
                 <button
-                  key={sm.id}
+                  key={g.id}
                   type="button"
-                  onClick={() => setSelectedSub(sm.id)}
-                  className={`w-full rounded-xl border p-3 text-left transition ${
-                    selectedSub === sm.id ? 'border-[#C6FF00]/40 bg-[#C6FF00]/10' : 'border-[#222933] bg-[#0B0D10]'
+                  onClick={() => setSelectedSub(selectedSub === g.id ? null : g.id)}
+                  className={`w-full rounded-xl border p-3.5 text-left transition ${
+                    selectedSub === g.id ? 'border-[#C6FF00]/50 bg-[#C6FF00]/5' : 'border-[#222933] bg-[#0B0D10] hover:border-[#344052]'
                   }`}
                 >
-                  <div className={`text-xs font-bold ${selectedSub === sm.id ? 'text-[#C6FF00]' : 'text-slate-200'}`}>{sm.name}</div>
-                  <div className="text-[11px] text-slate-500">{sm.role}</div>
+                  <div className="flex items-center gap-2 text-xs font-extrabold" style={{ color: g.accent }}>
+                    <Sparkles className="h-3.5 w-3.5" /> {g.title}
+                  </div>
+                  <p className="mt-1 text-[11.5px] leading-relaxed text-slate-300"><b>Anatomy:</b> {g.anatomy}</p>
+                  <p className="mt-1 text-[11.5px] leading-relaxed text-slate-300"><b>Fiber Angle:</b> {g.fiberDirection}</p>
+                  <p className="mt-1 text-[11.5px] leading-relaxed text-[#38BDF8]"><b>Best Angles:</b> {g.bestAngles}</p>
+                  <p className="mt-1 text-[11px] leading-relaxed text-rose-300/90"><b>Avoid:</b> {g.commonMistake}</p>
                 </button>
               ))}
             </div>
-          </div>
+          )}
         </section>
 
-        {/* Exercise Grid */}
+        {/* Detailed Exercise Cards Grid */}
         <section className="space-y-3 lg:col-span-7">
-          <h3 className="text-base font-bold text-slate-100">{info.name} Exercises</h3>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <h3 className="text-base font-bold text-slate-100">
+            {activeChestGuide ? `${activeChestGuide.title} Exercises` : `${info.name} Exercises`}
+          </h3>
+          <div className="grid gap-3.5 sm:grid-cols-2">
             {filtered.map((ex) => (
               <button
                 key={ex.id}
                 type="button"
-                onClick={() => { setDetail(ex); setPaused(false); setSlow(false); }}
-                className="flex items-center gap-3.5 rounded-2xl border border-[#222933] bg-[#14181F] p-4 text-left transition hover:border-[#C6FF00]/50"
+                onClick={() => setDetail(ex)}
+                className="group overflow-hidden rounded-2xl border border-[#222933] bg-[#14181F] text-left transition hover:border-[#C6FF00]/50"
               >
-                <div className="relative flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-[#2E3745] bg-[#0B0D10]">
-                  <MotionPreview anim={ex.anim} />
-                  <span className="absolute bottom-0.5 right-0.5 rounded bg-[#0B0D10]/90 px-1 text-[8px] font-bold text-[#C6FF00]">MP4</span>
+                <div className="relative h-36 w-full overflow-hidden bg-[#0B0D10]">
+                  {ex.image ? (
+                    <img src={ex.image} alt={ex.name} className="h-full w-full object-cover transition duration-300 group-hover:scale-105" />
+                  ) : (
+                    <div className="flex h-full items-center justify-center"><MotionPreview anim={ex.anim} size="lg" /></div>
+                  )}
+                  <span className="absolute left-2.5 top-2.5 rounded-full bg-[#0B0D10]/85 px-2.5 py-0.5 text-[10px] font-bold text-[#C6FF00] backdrop-blur">
+                    {ex.subMuscle === 'upper-pec' ? 'Upper Chest' : ex.subMuscle === 'mid-pec' ? 'Middle Chest' : ex.subMuscle === 'lower-pec' ? 'Lower Chest' : ex.muscle}
+                  </span>
                 </div>
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm font-bold text-slate-100">{ex.name}</div>
-                  <div className="mt-1 text-xs text-slate-400">
-                    <span className="font-semibold text-[#C6FF00]">{ex.sets}</span> · {ex.equipment}
+                <div className="p-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="text-sm font-extrabold text-slate-50">{ex.name}</div>
+                    <ChevronRight className="h-4 w-4 shrink-0 text-slate-500" />
+                  </div>
+                  <p className="mt-1 line-clamp-2 text-xs text-slate-400">{ex.description}</p>
+                  <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[11px]">
+                    <span className="tabular font-bold text-[#C6FF00]">{ex.sets}</span>
+                    <span className="text-slate-500">· {ex.equipment}</span>
+                    {ex.bestFoods[0] && (
+                      <span className="truncate rounded-full bg-[#F59E0B]/10 px-2 py-0.5 text-[10px] font-semibold text-[#F59E0B]">
+                        {ex.bestFoods[0].food}
+                      </span>
+                    )}
                   </div>
                 </div>
-                <ChevronRight className="h-4 w-4 shrink-0 text-slate-600" />
               </button>
             ))}
           </div>
         </section>
       </div>
 
-      {/* Exercise Detail Modal */}
       {detail && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-          <div className="max-h-[88vh] w-full max-w-xl overflow-y-auto rounded-3xl border border-[#2E3745] bg-[#13171E] p-6">
-            <div className="mb-4 flex items-center justify-between">
-              <h3 className="text-xl font-extrabold text-slate-50">{detail.name}</h3>
-              <button type="button" onClick={() => setDetail(null)} className="rounded-lg border border-[#222933] p-1.5 text-slate-400"><X className="h-4 w-4" /></button>
-            </div>
-
-            <div className="relative flex h-48 items-center justify-center rounded-2xl border border-[#2E3745] bg-[radial-gradient(circle_at_50%_40%,#1C2431,#0B0D10)]">
-              <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full border border-[#C6FF00]/40 bg-[#0B0D10]/85 px-2.5 py-1 text-[10.5px] font-bold text-[#C6FF00]">
-                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#C6FF00]" /> MP4 / Animation Preview
-              </span>
-              <MotionPreview anim={detail.anim} size="lg" paused={paused} slow={slow} />
-              <button
-                type="button"
-                onClick={() => setSlow((s) => !s)}
-                className={`absolute bottom-3 left-3 rounded-full border px-3 py-1 text-xs font-bold ${
-                  slow ? 'border-[#38BDF8] text-[#38BDF8]' : 'border-[#2E3745] text-slate-300'
-                } bg-[#0B0D10]/85`}
-              >
-                {slow ? '0.5× Slow' : '1× Speed'}
-              </button>
-              <button
-                type="button"
-                onClick={() => setPaused((p) => !p)}
-                className="absolute bottom-3 right-3 inline-flex items-center gap-1 rounded-full border border-[#2E3745] bg-[#0B0D10]/85 px-3 py-1 text-xs font-bold text-slate-100"
-              >
-                {paused ? <Play className="h-3 w-3" /> : <Pause className="h-3 w-3" />} {paused ? 'Play' : 'Pause'}
-              </button>
-            </div>
-
-            <div className="mt-4 flex flex-wrap gap-2">
-              <span className="rounded-full border border-[#C6FF00]/35 bg-[#C6FF00]/15 px-3 py-1 text-xs font-bold text-[#C6FF00]">{detail.muscle}</span>
-              {detail.secondary.map((s) => (
-                <span key={s} className="rounded-full border border-[#222933] bg-[#0B0D10] px-3 py-1 text-xs font-semibold text-slate-300">{s}</span>
-              ))}
-              <span className="tabular rounded-full border border-[#38BDF8]/30 bg-[#38BDF8]/15 px-3 py-1 text-xs font-bold text-[#38BDF8]">{detail.sets} · {detail.rest} rest</span>
-            </div>
-
-            <div className="mt-4 rounded-2xl border border-[#C6FF00]/25 bg-gradient-to-br from-[#C6FF00]/10 to-[#38BDF8]/5 p-4">
-              <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#C6FF00]">How the muscle fibers work</div>
-              <p className="mt-1.5 text-sm leading-relaxed text-slate-200">{detail.fibers}</p>
-            </div>
-
-            <h4 className="mt-5 text-sm font-bold text-slate-100">Step-by-Step Form Cues</h4>
-            <div className="mt-2.5 space-y-2">
-              {detail.cues.map((c, idx) => (
-                <div key={idx} className="flex items-start gap-3 text-sm text-slate-300">
-                  <span className="tabular mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-[#C6FF00]/15 text-[11px] font-extrabold text-[#C6FF00]">{idx + 1}</span>
-                  <span>{c}</span>
-                </div>
-              ))}
-            </div>
-
-            <button
-              type="button"
-              onClick={() => {
-                const parts = detail.sets.split('×').map((p) => p.trim());
-                addExerciseToDay(selectedDayIdx, {
-                  id: `ls-${Date.now()}`,
-                  name: detail.name,
-                  muscle: detail.muscle,
-                  sets: parts[0] || '3',
-                  reps: parts[1] || '10-12',
-                  rest: detail.rest,
-                  anim: detail.anim,
-                });
-                setDetail(null);
-              }}
-              className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-[#C6FF00] py-3 text-sm font-extrabold text-[#0B0D10] hover:brightness-105"
-            >
-              <Plus className="h-4 w-4" /> Add to Schedule ({scheduleDays[selectedDayIdx]?.day})
-            </button>
-          </div>
-        </div>
+        <ExerciseDetailModal
+          exercise={detail}
+          scheduleDayLabel={scheduleDays[selectedDayIdx]?.day}
+          onAddToSchedule={() => {
+            const parts = detail.sets.split('×').map((p) => p.trim());
+            addExerciseToDay(selectedDayIdx, {
+              id: `ls-${Date.now()}`,
+              name: detail.name,
+              muscle: detail.muscle,
+              sets: parts[0] || '3',
+              reps: parts[1] || '10-12',
+              rest: detail.rest,
+              anim: detail.anim,
+            });
+            setDetail(null);
+          }}
+          onClose={() => setDetail(null)}
+        />
       )}
     </div>
   );
